@@ -24,6 +24,7 @@ type StatusFilter = StatementStatus | typeof allStatuses
 function App() {
   const { data, error, isPending, isError, refetch } = useAccounts()
   const [shown, setShown] = useState<StatusFilter>(allStatuses)
+  const countId = useId()
   const filterId = useId()
   const submitReasonId = useId()
   const upload = useUploadStatement()
@@ -88,10 +89,25 @@ function App() {
 
   return (
     <main className="card">
-      <h1>Connect your accounts</h1>
+      <header className="card-head">
+        <h1>Connect your accounts</h1>
+        {data && (
+          <p id={countId} className="count">
+            {data.ready} of {data.total} ready
+          </p>
+        )}
+      </header>
+      {data && (
+        <progress
+          className="progress"
+          value={data.ready}
+          max={data.total}
+          aria-labelledby={countId}
+        />
+      )}
       <div>
         {/* Always rendered, so screen readers announce each change to it. */}
-        <div role="status">
+        <div role="status" className="message">
           {isPending && <p>Loading your accounts…</p>}
           {noAccounts && <p>No accounts yet.</p>}
           {noneMatch && <p>No accounts match this filter.</p>}
@@ -139,9 +155,6 @@ function App() {
       </div>
       {data && (
         <>
-          <p>
-            {data.ready} of {data.total} ready
-          </p>
           <label htmlFor={filterId}>Show</label>
           <select
             id={filterId}
