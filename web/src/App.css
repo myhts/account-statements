@@ -1,0 +1,108 @@
+/* The page's one style sheet. Colours live in variables; the dark block below swaps them. */
+
+:root {
+  color-scheme: light dark;
+  --ground: #f6f7f5;
+  --surface: #ffffff;
+  --surface-2: #fbfcfb;
+  --ink: #1b211e;
+  --muted: #5e6862;
+  --faint: #8a938c;
+  --hair: #e3e6e1;
+  --hair-strong: #d3d8d2;
+  --accent: #1e6b54;
+  --accent-ink: #14503f;
+  --accent-soft: #e8f0ec;
+  --ok: #1e6b54;
+  --ok-soft: #e6f0ea;
+  --warn: #9a6410;
+  --warn-soft: #f6ecd8;
+  --bad: #a83c3a;
+  --bad-soft: #f4e2e1;
+  --shadow: 0 1px 2px rgba(27, 33, 30, 0.05), 0 8px 24px rgba(27, 33, 30, 0.05);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+/* The system's setting picks the theme; the page has no switch. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #141815;
+    --surface: #1c211d;
+    --surface-2: #191e1a;
+    --ink: #eaede8;
+    --muted: #9ea79f;
+    --faint: #79837b;
+    --hair: #2c332e;
+    --hair-strong: #384038;
+    --accent: #56b593;
+    --accent-ink: #7fcaad;
+    --accent-soft: #1d2c26;
+    --ok: #56b593;
+    --ok-soft: #1d2c26;
+    --warn: #d5a44a;
+    --warn-soft: #322a17;
+    --bad: #dd8582;
+    --bad-soft: #33211f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+p {
+  margin: 0;
+}
+
+/* One card on the soft ground. */
+.card {
+  max-width: 760px;
+  margin: 48px auto;
+  padding: 22px 22px 26px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 620px) {
+  .card {
+    margin: 0;
+    border-radius: 0;
+    border-width: 0 0 1px;
+  }
+}

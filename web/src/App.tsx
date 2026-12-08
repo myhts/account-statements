@@ -16,6 +16,7 @@ import {
 import AddProviders from './AddProviders.tsx'
 import ProblemAlert from './ProblemAlert.tsx'
 import UploadForm from './UploadForm.tsx'
+import './App.css'
 
 const allStatuses = 'ALL'
 type StatusFilter = StatementStatus | typeof allStatuses
@@ -86,7 +87,7 @@ function App() {
   const noneMatch = data !== undefined && !noAccounts && accounts.length === 0
 
   return (
-    <main>
+    <main className="card">
       <h1>Connect your accounts</h1>
       <div>
         {/* Always rendered, so screen readers announce each change to it. */}
