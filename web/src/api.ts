@@ -90,6 +90,10 @@ export async function sendJson<T>(method: string, path: string, body?: unknown):
   if (!response.ok) {
     throw await toProblemError(response)
   }
+  // A remove answers 204 with no body: there is nothing to parse, and reading it would throw.
+  if (response.status === 204) {
+    return undefined as T
+  }
   return (await response.json()) as T
 }
 
@@ -152,6 +156,15 @@ export function useAddAccounts() {
   return useMutation({
     mutationFn: (providerIds: number[]) =>
       sendJson<AccountList>('POST', '/api/accounts', { providerIds }),
+    onSuccess: readListsAgain,
+  })
+}
+
+/** Takes the whole account, so the page can name the provider when the remove is done. */
+export function useRemoveAccount() {
+  const readListsAgain = useReadListsAgain()
+  return useMutation({
+    mutationFn: (account: Account) => sendJson<void>('DELETE', `/api/accounts/${account.id}`),
     onSuccess: readListsAgain,
   })
 }

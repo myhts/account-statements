@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import {
+  type Account,
   type AccountList,
   type Blocker,
   ProblemError,
@@ -8,6 +9,7 @@ import {
   statusLabels,
   useAccounts,
   useAddAccounts,
+  useRemoveAccount,
   useSubmission,
   useUploadStatement,
 } from './api.ts'
@@ -33,12 +35,14 @@ function App() {
   const addAccounts = useAddAccounts()
   const [adding, setAdding] = useState(false)
   const addPanelId = useId()
+  const removeAccount = useRemoveAccount()
 
   // Starting an action clears the message the last one left, so only one stands at a time.
   function clearMessages() {
     upload.reset()
     submission.reset()
     addAccounts.reset()
+    removeAccount.reset()
   }
 
   function openUpload(accountId: number) {
@@ -60,6 +64,11 @@ function App() {
   function add(providerIds: number[]) {
     clearMessages()
     addAccounts.mutate(providerIds, { onSuccess: () => setAdding(false) })
+  }
+
+  function remove(account: Account) {
+    clearMessages()
+    removeAccount.mutate(account)
   }
 
   const accounts =
@@ -85,6 +94,7 @@ function App() {
             </p>
           )}
           {addAccounts.isSuccess && <p>{addedText(addAccounts.variables.length)}</p>}
+          {removeAccount.isSuccess && <p>Removed {removeAccount.variables.providerName}.</p>}
         </div>
         {isError && (
           <div role="alert">
@@ -105,6 +115,12 @@ function App() {
           <div role="alert">
             <p>Could not add the providers.</p>
             <p>{addAccounts.error.message}</p>
+          </div>
+        )}
+        {removeAccount.isError && (
+          <div role="alert">
+            <p>Could not remove {removeAccount.variables.providerName}.</p>
+            <p>{removeAccount.error.message}</p>
           </div>
         )}
         {submission.isError && (
@@ -158,6 +174,15 @@ function App() {
                     <td>
                       <button type="button" onClick={() => openUpload(account.id)}>
                         Upload statement for {account.providerName}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          removeAccount.isPending && removeAccount.variables.id === account.id
+                        }
+                        onClick={() => remove(account)}
+                      >
+                        Remove {account.providerName}
                       </button>
                     </td>
                   </tr>

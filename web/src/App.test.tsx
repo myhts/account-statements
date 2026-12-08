@@ -427,3 +427,44 @@ test('scenario 14: adding several providers sends one request, and they appear a
   expect(within(screen.getByRole('status')).getByText('Added 2 providers.')).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'Add providers' })).toBeNull()
 })
+
+test('scenario 18: removing the last blocker makes Submit available', async () => {
+  const user = userEvent.setup()
+  const hsbcTheOnlyBlocker = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status !== 'OUTDATED'),
+    ready: 2,
+    total: 3,
+    blockers: [{ providerName: 'HSBC', status: 'MISSING' }],
+  }
+  const hsbcRemoved = {
+    accounts: seedList.accounts.filter((account) => account.status === 'UPLOADED'),
+    ready: 2,
+    total: 2,
+    canSubmit: true,
+    blockers: [],
+  }
+  let list: typeof seedList = hsbcTheOnlyBlocker
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.delete('/api/accounts/2', () => {
+      list = hsbcRemoved
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 3 ready')
+  const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(true)
+
+  await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+  expect(await screen.findByText('2 of 2 ready')).toBeTruthy()
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+  ])
+  expect(submit.disabled).toBe(false)
+  expect(descriptionOf(submit)).toBe('')
+  expect(within(screen.getByRole('status')).getByText('Removed HSBC.')).toBeTruthy()
+})
