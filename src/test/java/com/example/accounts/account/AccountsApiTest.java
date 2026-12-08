@@ -1,19 +1,24 @@
 package com.example.accounts.account;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -76,6 +81,40 @@ class AccountsApiTest {
 						  {"id": 12, "name": "Santander"}
 						]
 						""", JsonCompareMode.STRICT);
+	}
+
+	@Test
+	void addingSeveralPutsThemAtTheEndAsMissingInRequestOrder() {
+		add("""
+				{"providerIds": [12, 5]}""")
+				.expectStatus().isCreated()
+				.expectBody().json("""
+						{
+						  "accounts": [
+						    {"id": 1, "providerName": "Barclays"},
+						    {"id": 2, "providerName": "HSBC"},
+						    {"id": 3, "providerName": "Vanguard"},
+						    {"id": 4, "providerName": "Fidelity"},
+						    {"id": 5, "providerId": 12, "providerName": "Santander", "status": "MISSING", "statement": null},
+						    {"id": 6, "providerId": 5, "providerName": "AJ Bell", "status": "MISSING", "statement": null}
+						  ],
+						  "ready": 2,
+						  "total": 6,
+						  "canSubmit": false
+						}
+						""");
+
+		client.get().uri("/api/providers").exchange()
+				.expectBody().jsonPath("$[*].name").value(names -> assertThat(names)
+						.asInstanceOf(InstanceOfAssertFactories.LIST)
+						.doesNotContain("Santander", "AJ Bell"));
+	}
+
+	private ResponseSpec add(String body) {
+		return client.post().uri("/api/accounts")
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(body)
+				.exchange();
 	}
 
 }
