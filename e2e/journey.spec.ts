@@ -86,7 +86,10 @@ test("the client's journey from the seed to a submission", async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Your statements were submitted.')
 })
 
-/** The browser's local date, `days` before today, as YYYY-MM-DD. */
+/**
+ * This machine's local date, `days` before today, as YYYY-MM-DD. It runs in the Node test runner, not the browser;
+ * the service uses the same local date because both run on this machine.
+ */
 function localDateDaysAgo(days: number) {
   const date = new Date()
   date.setDate(date.getDate() - days)
