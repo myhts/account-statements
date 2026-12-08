@@ -1,0 +1,81 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
+import App from './App.tsx'
+
+// The spec's seed, as the server sends it: Barclays uploaded, HSBC missing,
+// Vanguard outdated, Fidelity uploaded.
+const seedList = {
+  accounts: [
+    {
+      id: 1,
+      providerId: 1,
+      providerName: 'Barclays',
+      status: 'UPLOADED',
+      statement: { fileName: 'barclays-november.pdf', statementDate: '2026-11-08' },
+    },
+    { id: 2, providerId: 2, providerName: 'HSBC', status: 'MISSING', statement: null },
+    {
+      id: 3,
+      providerId: 3,
+      providerName: 'Vanguard',
+      status: 'OUTDATED',
+      statement: { fileName: 'vanguard-august.pdf', statementDate: '2026-08-08' },
+    },
+    {
+      id: 4,
+      providerId: 4,
+      providerName: 'Fidelity',
+      status: 'UPLOADED',
+      statement: { fileName: 'fidelity-november.pdf', statementDate: '2026-11-24' },
+    },
+  ],
+  ready: 2,
+  total: 4,
+  canSubmit: false,
+  blockers: [
+    { providerName: 'HSBC', status: 'MISSING' },
+    { providerName: 'Vanguard', status: 'OUTDATED' },
+  ],
+}
+
+const server = setupServer(http.get('/api/accounts', () => HttpResponse.json(seedList)))
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => {
+  cleanup()
+  server.resetHandlers()
+})
+afterAll(() => server.close())
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>,
+  )
+}
+
+// Each body row as the user reads it: provider, status, statement file name.
+function rowsShown() {
+  const table = screen.getByRole('table', { name: 'Accounts' })
+  return within(table)
+    .getAllByRole('row')
+    .map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent))
+    .filter((cells) => cells.length > 0)
+}
+
+test('lists each account with its status and statement, and reads 2 of 4 ready', async () => {
+  renderPage()
+
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['HSBC', 'Missing', ''],
+    ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+  ])
+})
