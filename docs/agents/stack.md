@@ -26,7 +26,7 @@ wrote it; edit it by hand whenever the project changes.
 | Full verify, including container tests | `./mvnw -B -ntp verify` (no container tests so far) |
 | Lint and format check | front end: `npm --prefix web run lint` (oxlint) · Java: not set up yet |
 | Module-boundary check | not set up yet |
-| End-to-end tests | not set up yet |
+| End-to-end tests | `npm --prefix e2e test` (Playwright, Chromium only, local only, not in CI). Starts the service and the Vite dev server itself, so ports 8080 and 5173 must be free. One-time setup: `npm --prefix web ci`, `npm --prefix e2e ci`, then `npx playwright install chromium` in `e2e/` |
 | Run locally | `./mvnw spring-boot:run` (port 8080) · front end: `npm --prefix web run dev` (port 5173) |
 
 ## Migrations
