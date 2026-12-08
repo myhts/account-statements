@@ -37,6 +37,13 @@ public class AccountService {
 				readiness.blockers());
 	}
 
+	@Transactional(readOnly = true)
+	public List<ProviderView> providersNotYetAdded() {
+		return accounts.findProvidersWithoutAccount().stream()
+				.map(provider -> new ProviderView(provider.getId(), provider.getName()))
+				.toList();
+	}
+
 	private static AccountView toView(Account account, LocalDate today) {
 		Statement statement = account.getStatement();
 		LocalDate statementDate = statement == null ? null : statement.statementDate();

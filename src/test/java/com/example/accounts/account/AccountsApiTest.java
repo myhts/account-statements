@@ -59,4 +59,23 @@ class AccountsApiTest {
 						""", JsonCompareMode.STRICT);
 	}
 
+	@Test
+	void providerListHoldsOnlyProvidersNotYetAddedByNameIgnoringCase() {
+		client.get().uri("/api/providers")
+				.exchange()
+				.expectStatus().isOk()
+				.expectBody().json("""
+						[
+						  {"id": 5, "name": "AJ Bell"},
+						  {"id": 6, "name": "Aviva"},
+						  {"id": 7, "name": "Hargreaves Lansdown"},
+						  {"id": 8, "name": "Legal & General"},
+						  {"id": 9, "name": "Lloyds Bank"},
+						  {"id": 10, "name": "Nationwide"},
+						  {"id": 11, "name": "NatWest"},
+						  {"id": 12, "name": "Santander"}
+						]
+						""", JsonCompareMode.STRICT);
+	}
+
 }
