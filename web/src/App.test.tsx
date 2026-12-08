@@ -358,3 +358,113 @@ test('a client error is not retried: asking again would get the same answer', as
   expect(within(alert).getByText('You may not see these accounts.')).toBeTruthy()
   expect(requests).toBe(1)
 })
+
+// The providers not yet added, by name, as the server sends them.
+const providersNotAdded = [
+  { id: 5, name: 'AJ Bell' },
+  { id: 6, name: 'Aviva' },
+  { id: 7, name: 'Hargreaves Lansdown' },
+  { id: 8, name: 'Legal & General' },
+  { id: 9, name: 'Lloyds Bank' },
+  { id: 10, name: 'Nationwide' },
+  { id: 11, name: 'NatWest' },
+  { id: 12, name: 'Santander' },
+]
+
+test('scenario 14: adding several providers sends one request, and they appear as Missing at the end of the list', async () => {
+  const user = userEvent.setup()
+  const avivaAndLloydsAdded = {
+    ...seedList,
+    accounts: [
+      ...seedList.accounts,
+      { id: 5, providerId: 6, providerName: 'Aviva', status: 'MISSING', statement: null },
+      { id: 6, providerId: 9, providerName: 'Lloyds Bank', status: 'MISSING', statement: null },
+    ],
+    ready: 2,
+    total: 6,
+    blockers: [
+      ...seedList.blockers,
+      { providerName: 'Aviva', status: 'MISSING' },
+      { providerName: 'Lloyds Bank', status: 'MISSING' },
+    ],
+  }
+  let list = seedList
+  const posted: unknown[] = []
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.get('/api/providers', () => HttpResponse.json(providersNotAdded)),
+    http.post('/api/accounts', async ({ request }) => {
+      posted.push(await request.json())
+      list = avivaAndLloydsAdded
+      return HttpResponse.json(avivaAndLloydsAdded, { status: 201 })
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  await user.click(screen.getByRole('button', { name: 'Add provider' }))
+  const panel = screen.getByRole('region', { name: 'Add providers' })
+  const search = within(panel).getByRole('searchbox', { name: 'Search providers' })
+  // The search ignores case, and a pick the search hides stays picked.
+  await user.type(search, 'AVI')
+  await user.click(await within(panel).findByRole('checkbox', { name: 'Aviva' }))
+  expect(within(panel).getAllByRole('checkbox')).toHaveLength(1)
+  await user.clear(search)
+  await user.type(search, 'lloyds')
+  await user.click(within(panel).getByRole('checkbox', { name: 'Lloyds Bank' }))
+  await user.click(within(panel).getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByText('2 of 6 ready')).toBeTruthy()
+  expect(posted).toEqual([{ providerIds: [6, 9] }])
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['HSBC', 'Missing', ''],
+    ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+    ['Aviva', 'Missing', ''],
+    ['Lloyds Bank', 'Missing', ''],
+  ])
+  expect(within(screen.getByRole('status')).getByText('Added 2 providers.')).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Add providers' })).toBeNull()
+})
+
+test('scenario 18: removing the last blocker makes Submit available', async () => {
+  const user = userEvent.setup()
+  const hsbcTheOnlyBlocker = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status !== 'OUTDATED'),
+    ready: 2,
+    total: 3,
+    blockers: [{ providerName: 'HSBC', status: 'MISSING' }],
+  }
+  const hsbcRemoved = {
+    accounts: seedList.accounts.filter((account) => account.status === 'UPLOADED'),
+    ready: 2,
+    total: 2,
+    canSubmit: true,
+    blockers: [],
+  }
+  let list: typeof seedList = hsbcTheOnlyBlocker
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.delete('/api/accounts/2', () => {
+      list = hsbcRemoved
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 3 ready')
+  const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(true)
+
+  await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+  expect(await screen.findByText('2 of 2 ready')).toBeTruthy()
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+  ])
+  expect(submit.disabled).toBe(false)
+  expect(descriptionOf(submit)).toBe('')
+  expect(within(screen.getByRole('status')).getByText('Removed HSBC.')).toBeTruthy()
+})

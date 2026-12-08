@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import {
+  type Account,
   type AccountList,
   type Blocker,
   ProblemError,
@@ -7,9 +8,13 @@ import {
   type StatementStatus,
   statusLabels,
   useAccounts,
+  useAddAccounts,
+  useRemoveAccount,
   useSubmission,
   useUploadStatement,
 } from './api.ts'
+import AddProviders from './AddProviders.tsx'
+import ProblemAlert from './ProblemAlert.tsx'
 import UploadForm from './UploadForm.tsx'
 
 const allStatuses = 'ALL'
@@ -28,20 +33,51 @@ function App() {
   const refusedFor =
     submission.error instanceof ProblemError ? submission.error.blockers : ([] as Blocker[])
 
+  const addAccounts = useAddAccounts()
+  const [adding, setAdding] = useState(false)
+  const addPanelId = useId()
+  const removeAccount = useRemoveAccount()
+
   // Starting an action clears the message the last one left, so only one stands at a time.
-  function openUpload(accountId: number) {
+  function clearMessages() {
     upload.reset()
+    submission.reset()
+    addAccounts.reset()
+    removeAccount.reset()
+  }
+
+  function openUpload(accountId: number) {
+    clearMessages()
     setUploadingFor(accountId)
   }
 
+  // Closing the panel leaves the message alone; only opening it starts something new.
+  function toggleAdding() {
+    if (!adding) {
+      clearMessages()
+    }
+    setAdding(!adding)
+  }
+
   function sendUpload(accountId: number, statement: Statement) {
-    submission.reset()
+    clearMessages()
     upload.mutate({ accountId, ...statement }, { onSuccess: () => setUploadingFor(null) })
   }
 
   function submit() {
-    upload.reset()
+    clearMessages()
     submission.mutate()
+  }
+
+  // Closing the panel on success also clears its picks; after a failure it stays open with them.
+  function add(providerIds: number[]) {
+    clearMessages()
+    addAccounts.mutate(providerIds, { onSuccess: () => setAdding(false) })
+  }
+
+  function remove(account: Account) {
+    clearMessages()
+    removeAccount.mutate(account)
   }
 
   const accounts =
@@ -66,26 +102,30 @@ function App() {
               </time>
             </p>
           )}
+          {addAccounts.isSuccess && <p>{addedText(addAccounts.variables.length)}</p>}
+          {removeAccount.isSuccess && <p>Removed {removeAccount.variables.providerName}.</p>}
         </div>
         {isError && (
-          <div role="alert">
-            <p>Could not load your accounts.</p>
-            <p>{error.message}</p>
+          <ProblemAlert title="Could not load your accounts." error={error}>
             <button type="button" onClick={() => refetch()}>
               Try again
             </button>
-          </div>
+          </ProblemAlert>
         )}
         {upload.isError && (
-          <div role="alert">
-            <p>Could not upload the statement.</p>
-            <p>{upload.error.message}</p>
-          </div>
+          <ProblemAlert title="Could not upload the statement." error={upload.error} />
+        )}
+        {addAccounts.isError && (
+          <ProblemAlert title="Could not add the providers." error={addAccounts.error} />
+        )}
+        {removeAccount.isError && (
+          <ProblemAlert
+            title={`Could not remove ${removeAccount.variables.providerName}.`}
+            error={removeAccount.error}
+          />
         )}
         {submission.isError && (
-          <div role="alert">
-            <p>Could not submit.</p>
-            <p>{submission.error.message}</p>
+          <ProblemAlert title="Could not submit." error={submission.error}>
             {refusedFor.length > 0 && (
               <ul>
                 {refusedFor.map((blocker) => (
@@ -93,7 +133,7 @@ function App() {
                 ))}
               </ul>
             )}
-          </div>
+          </ProblemAlert>
         )}
       </div>
       {data && (
@@ -134,6 +174,15 @@ function App() {
                       <button type="button" onClick={() => openUpload(account.id)}>
                         Upload statement for {account.providerName}
                       </button>
+                      <button
+                        type="button"
+                        disabled={
+                          removeAccount.isPending && removeAccount.variables.id === account.id
+                        }
+                        onClick={() => remove(account)}
+                      >
+                        Remove {account.providerName}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -148,6 +197,15 @@ function App() {
               onUpload={(statement) => sendUpload(uploadAccount.id, statement)}
             />
           )}
+          <button
+            type="button"
+            aria-expanded={adding}
+            aria-controls={addPanelId}
+            onClick={toggleAdding}
+          >
+            Add provider
+          </button>
+          {adding && <AddProviders id={addPanelId} pending={addAccounts.isPending} onAdd={add} />}
           <button
             type="button"
             disabled={!data.canSubmit || submission.isPending}
@@ -172,6 +230,10 @@ function submitReason({ canSubmit, blockers }: AccountList) {
     return 'Add at least one provider to submit.'
   }
   return `You can't submit yet: ${blockers.map(blockerText).join(', ')}`
+}
+
+function addedText(count: number) {
+  return count === 1 ? 'Added 1 provider.' : `Added ${count} providers.`
 }
 
 function blockerText({ providerName, status }: Blocker) {

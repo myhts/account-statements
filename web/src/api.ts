@@ -90,6 +90,10 @@ export async function sendJson<T>(method: string, path: string, body?: unknown):
   if (!response.ok) {
     throw await toProblemError(response)
   }
+  // A remove answers 204 with no body: there is nothing to parse, and reading it would throw.
+  if (response.status === 204) {
+    return undefined as T
+  }
   return (await response.json()) as T
 }
 
@@ -119,6 +123,49 @@ export function useUploadStatement() {
         statementDate,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accountsKey }),
+  })
+}
+
+export type Provider = { id: number; name: string }
+
+const providersKey = ['providers'] as const
+
+/** The providers not yet added, by name. */
+export function useProviders() {
+  return useQuery({
+    queryKey: providersKey,
+    queryFn: () => getJson<Provider[]>('/api/providers'),
+  })
+}
+
+/**
+ * An add or a remove changes both lists: a provider moves between the accounts and the providers
+ * not yet added. The providers are read again only while the add panel is open to show them.
+ */
+function useReadListsAgain() {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: accountsKey }),
+      queryClient.invalidateQueries({ queryKey: providersKey }),
+    ])
+}
+
+export function useAddAccounts() {
+  const readListsAgain = useReadListsAgain()
+  return useMutation({
+    mutationFn: (providerIds: number[]) =>
+      sendJson<AccountList>('POST', '/api/accounts', { providerIds }),
+    onSuccess: readListsAgain,
+  })
+}
+
+/** Takes the whole account, so the page can name the provider when the remove is done. */
+export function useRemoveAccount() {
+  const readListsAgain = useReadListsAgain()
+  return useMutation({
+    mutationFn: (account: Account) => sendJson<void>('DELETE', `/api/accounts/${account.id}`),
+    onSuccess: readListsAgain,
   })
 }
 
