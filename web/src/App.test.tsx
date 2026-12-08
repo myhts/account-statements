@@ -87,6 +87,23 @@ test('lists each account with its status and statement, and reads 2 of 4 ready',
   ])
 })
 
+// The text that describes an element, through its aria-describedby.
+function descriptionOf(element: HTMLElement) {
+  const ids = element.getAttribute('aria-describedby')?.split(' ') ?? []
+  return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
+}
+
+test('Submit is off on the 2 of 4 ready list, with the reason beside it', async () => {
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(true)
+  expect(descriptionOf(submit)).toBe(
+    "You can't submit yet: HSBC is Missing, Vanguard is Outdated",
+  )
+})
+
 test('an empty list says so', async () => {
   server.use(
     http.get('/api/accounts', () =>

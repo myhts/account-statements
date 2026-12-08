@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { type StatementStatus, statusLabels, useAccounts } from './api.ts'
+import { type AccountList, type StatementStatus, statusLabels, useAccounts } from './api.ts'
 
 const allStatuses = 'ALL'
 type StatusFilter = StatementStatus | typeof allStatuses
@@ -8,6 +8,7 @@ function App() {
   const { data, error, isPending, isError, refetch } = useAccounts()
   const [shown, setShown] = useState<StatusFilter>(allStatuses)
   const filterId = useId()
+  const submitReasonId = useId()
 
   const accounts =
     data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
@@ -72,10 +73,26 @@ function App() {
               </tbody>
             </table>
           )}
+          <button type="button" disabled={!data.canSubmit} aria-describedby={submitReasonId}>
+            Submit
+          </button>
+          <p id={submitReasonId}>{submitReason(data)}</p>
         </>
       )}
     </main>
   )
+}
+
+/** Why the set cannot be submitted, in the server's words: its blockers, or none when the list is empty. */
+function submitReason({ canSubmit, blockers }: AccountList) {
+  if (canSubmit) {
+    return ''
+  }
+  if (blockers.length === 0) {
+    return 'Add at least one provider to submit.'
+  }
+  const named = blockers.map(({ providerName, status }) => `${providerName} is ${statusLabels[status]}`)
+  return `You can't submit yet: ${named.join(', ')}`
 }
 
 export default App
