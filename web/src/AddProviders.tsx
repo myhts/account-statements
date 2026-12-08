@@ -37,7 +37,7 @@ function AddProviders({ id, pending, onAdd }: Props) {
   }
 
   return (
-    <section id={id} aria-labelledby={headingId}>
+    <section id={id} className="panel" aria-labelledby={headingId}>
       <h2 id={headingId}>Add providers</h2>
       {isPending && <p>Loading the providers…</p>}
       {isError && (
@@ -54,7 +54,7 @@ function AddProviders({ id, pending, onAdd }: Props) {
             onChange={(event) => setSearch(event.target.value)}
           />
           {shown?.length === 0 && <p>No providers match this search.</p>}
-          <ul aria-label="Providers">
+          <ul className="picks" aria-label="Providers">
             {shown?.map((provider) => (
               <li key={provider.id}>
                 <label>
@@ -68,7 +68,7 @@ function AddProviders({ id, pending, onAdd }: Props) {
               </li>
             ))}
           </ul>
-          <button type="submit" disabled={picked.size === 0 || pending}>
+          <button type="submit" className="btn" disabled={picked.size === 0 || pending}>
             Add
           </button>
         </form>

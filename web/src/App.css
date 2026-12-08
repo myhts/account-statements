@@ -1,0 +1,452 @@
+/* The page's one style sheet. Colours live in variables; the dark block below swaps them. */
+
+:root {
+  color-scheme: light dark;
+  --ground: #f6f7f5;
+  --surface: #ffffff;
+  --surface-2: #fbfcfb;
+  --ink: #1b211e;
+  --muted: #5e6862;
+  --faint: #8a938c;
+  --hair: #e3e6e1;
+  --hair-strong: #d3d8d2;
+  --accent: #1e6b54;
+  --accent-ink: #14503f;
+  --accent-soft: #e8f0ec;
+  --ok: #1e6b54;
+  --ok-soft: #e6f0ea;
+  --warn: #935f0f;
+  --warn-soft: #f6ecd8;
+  --bad: #a83c3a;
+  --bad-soft: #f4e2e1;
+  --shadow: 0 1px 2px rgba(27, 33, 30, 0.05), 0 8px 24px rgba(27, 33, 30, 0.05);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+/* The system's setting picks the theme; the page has no switch. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #141815;
+    --surface: #1c211d;
+    --surface-2: #191e1a;
+    --ink: #eaede8;
+    --muted: #9ea79f;
+    --faint: #79837b;
+    --hair: #2c332e;
+    --hair-strong: #384038;
+    --accent: #56b593;
+    --accent-ink: #7fcaad;
+    --accent-soft: #1d2c26;
+    --ok: #56b593;
+    --ok-soft: #1d2c26;
+    --warn: #d5a44a;
+    --warn-soft: #322a17;
+    --bad: #dd8582;
+    --bad-soft: #33211f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+p {
+  margin: 0;
+}
+
+/* One card on the soft ground. */
+.card {
+  max-width: 760px;
+  margin: 48px auto;
+  padding: 22px 22px 26px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 620px) {
+  .card {
+    margin: 0;
+    border-radius: 0;
+    border-width: 0 0 1px;
+  }
+}
+
+/* Title on the left, "N of M ready" on the right, the progress bar under them. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.count {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--hair);
+  color: var(--accent);
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--hair);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+/* Loading and success are quiet; a failure stands out in the bad tints, with a border.
+   The status box stays rendered when empty (a live region must exist before it speaks), so it
+   collapses instead of being hidden. */
+.message:not(:empty),
+.alert {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.message {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.alert {
+  border: 1px solid var(--bad);
+  border-left-width: 3px;
+  background: var(--bad-soft);
+  color: var(--ink);
+}
+
+.alert-title {
+  font-weight: 600;
+  color: var(--bad);
+}
+
+.alert ul {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.alert button {
+  justify-self: start;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The "Show" filter: a small bordered control above the rows. */
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 3px 4px 3px 11px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.filter select {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* A row reads: provider, status pill, file name, then the actions at the right. */
+.accounts {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.accounts td {
+  padding: 11px 4px;
+  border-top: 1px solid var(--hair);
+  vertical-align: middle;
+}
+
+.accounts tbody tr:last-child td {
+  border-bottom: 1px solid var(--hair);
+}
+
+.provider {
+  font-weight: 600;
+}
+
+.status,
+.actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.file {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  padding-left: 14px;
+  text-align: right;
+}
+
+.actions > * + * {
+  margin-left: 6px;
+}
+
+/* The label is always there; the dot and the tint only repeat it. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pill[data-status='UPLOADED'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pill[data-status='OUTDATED'] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.pill[data-status='MISSING'] {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.btn {
+  padding: 5px 13px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover:enabled {
+  border-color: var(--faint);
+}
+
+/* At least 24×24px to hit (WCAG 2.2, target size), since it removes an account. */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 8px;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-icon:hover:enabled {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 620px) {
+  .file {
+    display: none;
+  }
+}
+
+/* The upload form and the add panel open above the foot. */
+.panel {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+form.panel,
+.panel form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.panel h2 {
+  flex-basis: 100%;
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.panel label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.panel input[type='search'],
+.panel input[type='date'] {
+  padding: 4px 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.panel form > p {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.picks {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+/* "Add provider" on the left; Submit on the right, with its reason beside it. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 20px;
+}
+
+.foot-submit {
+  display: flex;
+  flex: 1 1 260px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.reason {
+  max-width: 44ch;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.btn-ghost {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn-primary {
+  padding: 9px 20px;
+  border-color: var(--accent);
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 13.5px;
+}
+
+.btn-primary:hover:enabled {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink);
+}

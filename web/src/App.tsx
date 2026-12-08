@@ -16,6 +16,7 @@ import {
 import AddProviders from './AddProviders.tsx'
 import ProblemAlert from './ProblemAlert.tsx'
 import UploadForm from './UploadForm.tsx'
+import './App.css'
 
 const allStatuses = 'ALL'
 type StatusFilter = StatementStatus | typeof allStatuses
@@ -23,6 +24,7 @@ type StatusFilter = StatementStatus | typeof allStatuses
 function App() {
   const { data, error, isPending, isError, refetch } = useAccounts()
   const [shown, setShown] = useState<StatusFilter>(allStatuses)
+  const countId = useId()
   const filterId = useId()
   const submitReasonId = useId()
   const upload = useUploadStatement()
@@ -86,11 +88,26 @@ function App() {
   const noneMatch = data !== undefined && !noAccounts && accounts.length === 0
 
   return (
-    <main>
-      <h1>Connect your accounts</h1>
+    <main className="card">
+      <header className="card-head">
+        <h1>Connect your accounts</h1>
+        {data && (
+          <p id={countId} className="count">
+            {data.ready} of {data.total} ready
+          </p>
+        )}
+      </header>
+      {data && (
+        <progress
+          className="progress"
+          value={data.ready}
+          max={data.total}
+          aria-labelledby={countId}
+        />
+      )}
       <div>
         {/* Always rendered, so screen readers announce each change to it. */}
-        <div role="status">
+        <div role="status" className="message">
           {isPending && <p>Loading your accounts…</p>}
           {noAccounts && <p>No accounts yet.</p>}
           {noneMatch && <p>No accounts match this filter.</p>}
@@ -107,7 +124,7 @@ function App() {
         </div>
         {isError && (
           <ProblemAlert title="Could not load your accounts." error={error}>
-            <button type="button" onClick={() => refetch()}>
+            <button type="button" className="btn" onClick={() => refetch()}>
               Try again
             </button>
           </ProblemAlert>
@@ -138,50 +155,64 @@ function App() {
       </div>
       {data && (
         <>
-          <p>
-            {data.ready} of {data.total} ready
-          </p>
-          <label htmlFor={filterId}>Show</label>
-          <select
-            id={filterId}
-            value={shown}
-            onChange={(event) => setShown(event.target.value as StatusFilter)}
-          >
-            <option value={allStatuses}>All statuses</option>
-            {Object.entries(statusLabels).map(([status, label]) => (
-              <option key={status} value={status}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <div className="filter">
+            <label htmlFor={filterId}>Show</label>
+            <select
+              id={filterId}
+              value={shown}
+              onChange={(event) => setShown(event.target.value as StatusFilter)}
+            >
+              <option value={allStatuses}>All statuses</option>
+              {Object.entries(statusLabels).map(([status, label]) => (
+                <option key={status} value={status}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
           {accounts.length > 0 && (
-            <table aria-label="Accounts">
-              <thead>
+            <table className="accounts" aria-label="Accounts">
+              {/* Hidden from sight only: screen readers still read each cell's column. */}
+              <thead className="visually-hidden">
                 <tr>
                   <th scope="col">Provider</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Statement</th>
+                  <th scope="col" className="file">
+                    Statement
+                  </th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {accounts.map((account) => (
                   <tr key={account.id}>
-                    <td>{account.providerName}</td>
-                    <td>{statusLabels[account.status]}</td>
-                    <td>{account.statement?.fileName}</td>
-                    <td>
-                      <button type="button" onClick={() => openUpload(account.id)}>
-                        Upload statement for {account.providerName}
+                    <td className="provider">{account.providerName}</td>
+                    <td className="status">
+                      <span className="pill" data-status={account.status}>
+                        {statusLabels[account.status]}
+                      </span>
+                    </td>
+                    <td className="file">{account.statement?.fileName}</td>
+                    {/* Short visible text; the aria-label keeps the full name, so it is spoken the same. */}
+                    <td className="actions">
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-label={`Upload statement for ${account.providerName}`}
+                        onClick={() => openUpload(account.id)}
+                      >
+                        Upload
                       </button>
                       <button
                         type="button"
+                        className="btn-icon"
+                        aria-label={`Remove ${account.providerName}`}
                         disabled={
                           removeAccount.isPending && removeAccount.variables.id === account.id
                         }
                         onClick={() => remove(account)}
                       >
-                        Remove {account.providerName}
+                        ×
                       </button>
                     </td>
                   </tr>
@@ -197,24 +228,32 @@ function App() {
               onUpload={(statement) => sendUpload(uploadAccount.id, statement)}
             />
           )}
-          <button
-            type="button"
-            aria-expanded={adding}
-            aria-controls={addPanelId}
-            onClick={toggleAdding}
-          >
-            Add provider
-          </button>
           {adding && <AddProviders id={addPanelId} pending={addAccounts.isPending} onAdd={add} />}
-          <button
-            type="button"
-            disabled={!data.canSubmit || submission.isPending}
-            aria-describedby={submitReasonId}
-            onClick={submit}
-          >
-            Submit
-          </button>
-          <p id={submitReasonId}>{submitReason(data)}</p>
+          <div className="foot">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              aria-expanded={adding}
+              aria-controls={addPanelId}
+              onClick={toggleAdding}
+            >
+              <span aria-hidden="true">+</span> Add provider
+            </button>
+            <div className="foot-submit">
+              <p id={submitReasonId} className="reason">
+                {submitReason(data)}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!data.canSubmit || submission.isPending}
+                aria-describedby={submitReasonId}
+                onClick={submit}
+              >
+                Submit
+              </button>
+            </div>
+          </div>
         </>
       )}
     </main>

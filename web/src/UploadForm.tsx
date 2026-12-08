@@ -21,7 +21,7 @@ function UploadForm({ providerName, pending, onUpload }: Props) {
   }
 
   return (
-    <form aria-labelledby={headingId} onSubmit={upload}>
+    <form className="panel" aria-labelledby={headingId} onSubmit={upload}>
       <h2 id={headingId}>Upload a statement for {providerName}</h2>
       <label htmlFor={fileId}>Statement file</label>
       <input
@@ -38,7 +38,7 @@ function UploadForm({ providerName, pending, onUpload }: Props) {
         value={statementDate}
         onChange={(event) => setStatementDate(event.target.value)}
       />
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn" disabled={pending}>
         Upload
       </button>
     </form>
