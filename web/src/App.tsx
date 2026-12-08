@@ -124,7 +124,7 @@ function App() {
         </div>
         {isError && (
           <ProblemAlert title="Could not load your accounts." error={error}>
-            <button type="button" onClick={() => refetch()}>
+            <button type="button" className="btn" onClick={() => refetch()}>
               Try again
             </button>
           </ProblemAlert>

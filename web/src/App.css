@@ -15,7 +15,7 @@
   --accent-soft: #e8f0ec;
   --ok: #1e6b54;
   --ok-soft: #e6f0ea;
-  --warn: #9a6410;
+  --warn: #935f0f;
   --warn-soft: #f6ecd8;
   --bad: #a83c3a;
   --bad-soft: #f4e2e1;
@@ -247,7 +247,7 @@ h1 {
 .file {
   font-family: var(--mono);
   font-size: 12.5px;
-  color: var(--faint);
+  color: var(--muted);
   text-align: right;
   overflow-wrap: anywhere;
 }
