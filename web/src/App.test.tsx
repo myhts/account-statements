@@ -146,8 +146,10 @@ test('scenario 10: uploading a statement on a Missing account makes it Uploaded 
     new File(['%PDF'], 'hsbc-november.pdf', { type: 'application/pdf' }),
   )
   await user.type(within(form).getByLabelText('Statement date'), '2026-11-30')
-  // jsdom doesn't see a file that user-event picked, so its check of the `required` file input
-  // would stop a click on Upload. The form is sent directly instead.
+  // user-event picks a file by overriding the input's `files` and `value` getters on the element,
+  // but jsdom's `required` check reads its own internal file list, which stays empty (jsdom has no
+  // DataTransfer to fill it). So the file input is still `valueMissing` and a click on Upload
+  // would not send the form. The form is sent directly instead.
   fireEvent.submit(form)
 
   expect(await screen.findByText('3 of 4 ready')).toBeTruthy()
