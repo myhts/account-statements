@@ -111,3 +111,28 @@ test('scenario 20: while the list is loading, the page says so', async () => {
   expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
   expect(screen.getByRole('status').textContent).toBe('')
 })
+
+test('scenario 20: when the list fails to load, the page says so and Try again reloads it', async () => {
+  const user = userEvent.setup()
+  server.use(
+    http.get(
+      '/api/accounts',
+      () =>
+        HttpResponse.json(
+          { title: 'Internal Server Error', status: 500, detail: 'Something went wrong.' },
+          { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      { once: true },
+    ),
+  )
+  renderPage()
+
+  const message = screen.getByRole('status')
+  expect(await within(message).findByText('Could not load your accounts.')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
+
+  await user.click(within(message).getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(message.textContent).toBe('')
+})

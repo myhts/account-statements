@@ -5,7 +5,7 @@ const allStatuses = 'ALL'
 type StatusFilter = StatementStatus | typeof allStatuses
 
 function App() {
-  const { data, isPending } = useAccounts()
+  const { data, isPending, isError, refetch } = useAccounts()
   const [shown, setShown] = useState<StatusFilter>(allStatuses)
   const filterId = useId()
 
@@ -16,7 +16,17 @@ function App() {
     <main>
       <h1>Connect your accounts</h1>
       {/* Always rendered, so screen readers announce each change to it. */}
-      <div role="status">{isPending && <p>Loading your accounts…</p>}</div>
+      <div role="status">
+        {isPending && <p>Loading your accounts…</p>}
+        {isError && (
+          <>
+            <p>Could not load your accounts.</p>
+            <button type="button" onClick={() => refetch()}>
+              Try again
+            </button>
+          </>
+        )}
+      </div>
       {data && (
         <>
           <p>
