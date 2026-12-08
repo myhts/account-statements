@@ -1,6 +1,7 @@
 package com.example.accounts.account;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -60,10 +61,32 @@ public class AccountService {
 		return list();
 	}
 
+	/** Any date up to today is accepted; the rule then judges it, so an old one is Outdated. */
+	@Transactional
+	public AccountList upload(Long accountId, Statement statement) {
+		LocalDate today = LocalDate.now(clock);
+		if (statement.statementDate().isAfter(today)) {
+			throw new StatementDateAfterTodayException(
+					"statementDate " + statement.statementDate() + " is after today, " + today + ".");
+		}
+		find(accountId).replaceStatement(statement);
+		return list();
+	}
+
 	/** The statement is part of the account, so it goes with it. */
 	@Transactional
 	public void remove(Long accountId) {
 		accounts.delete(find(accountId));
+	}
+
+	/** Checked, not stored: nothing about a submission is remembered for a later visit. */
+	@Transactional(readOnly = true)
+	public Submission submit() {
+		AccountList list = list();
+		if (!list.canSubmit()) {
+			throw new SubmissionRefusedException(list.blockers());
+		}
+		return new Submission(Instant.now(clock));
 	}
 
 	@Transactional(readOnly = true)
