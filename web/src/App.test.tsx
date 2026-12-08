@@ -91,3 +91,23 @@ test('scenario 19: showing only Missing hides the other rows and leaves the coun
   expect(rowsShown()).toEqual([['HSBC', 'Missing', '']])
   expect(screen.getByText('2 of 4 ready')).toBeTruthy()
 })
+
+test('scenario 20: while the list is loading, the page says so', async () => {
+  let sendList = () => {}
+  const listSent = new Promise<void>((resolve) => {
+    sendList = resolve
+  })
+  server.use(
+    http.get('/api/accounts', async () => {
+      await listSent
+      return HttpResponse.json(seedList)
+    }),
+  )
+  renderPage()
+
+  expect(screen.getByRole('status').textContent).toBe('Loading your accounts…')
+
+  sendList()
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('')
+})
