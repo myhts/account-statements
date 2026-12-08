@@ -33,4 +33,28 @@ test("the client's journey from the seed to a submission", async ({ page }) => {
   await expect(page.getByText('2 of 4 ready')).toBeVisible()
   await filter.selectOption({ label: 'All statuses' })
   await expect(rows).toHaveCount(4)
+
+  // Add AJ Bell and Aviva through the search; the panel closes after Add.
+  const addProvider = page.getByRole('button', { name: 'Add provider', exact: true })
+  const panel = page.getByRole('region', { name: 'Add providers' })
+  const search = panel.getByRole('searchbox', { name: 'Search providers' })
+  await addProvider.click()
+  await search.fill('aj')
+  await panel.getByRole('checkbox', { name: 'AJ Bell' }).check()
+  await search.fill('aviva')
+  await panel.getByRole('checkbox', { name: 'Aviva' }).check()
+  await panel.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('2 of 6 ready')).toBeVisible()
+  await expect(panel).toBeHidden()
+
+  // Reopened, the panel no longer offers them, while a provider not yet added is still there.
+  await addProvider.click()
+  await expect(panel.getByRole('checkbox', { name: 'Hargreaves Lansdown' })).toBeVisible()
+  await expect(panel.getByRole('checkbox', { name: 'AJ Bell' })).toHaveCount(0)
+  await expect(panel.getByRole('checkbox', { name: 'Aviva' })).toHaveCount(0)
+  await addProvider.click()
+
+  await page.getByRole('button', { name: 'Remove Aviva', exact: true }).click()
+  await expect(page.getByText('2 of 5 ready')).toBeVisible()
+  await expect(rows.getByRole('cell', { name: 'Aviva', exact: true })).toHaveCount(0)
 })
