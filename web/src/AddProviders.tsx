@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useState } from 'react'
 import { useProviders } from './api.ts'
+import ProblemAlert from './ProblemAlert.tsx'
 
 type Props = {
   id: string
@@ -40,10 +41,7 @@ function AddProviders({ id, pending, onAdd }: Props) {
       <h2 id={headingId}>Add providers</h2>
       {isPending && <p>Loading the providers…</p>}
       {isError && (
-        <div role="alert">
-          <p>Could not load the providers.</p>
-          <p>{error.message}</p>
-        </div>
+        <ProblemAlert title="Could not load the providers." error={error} />
       )}
       {providers?.length === 0 && <p>Every known provider is already added.</p>}
       {providers && providers.length > 0 && (

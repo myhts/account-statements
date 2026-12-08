@@ -14,6 +14,7 @@ import {
   useUploadStatement,
 } from './api.ts'
 import AddProviders from './AddProviders.tsx'
+import ProblemAlert from './ProblemAlert.tsx'
 import UploadForm from './UploadForm.tsx'
 
 const allStatuses = 'ALL'
@@ -105,36 +106,26 @@ function App() {
           {removeAccount.isSuccess && <p>Removed {removeAccount.variables.providerName}.</p>}
         </div>
         {isError && (
-          <div role="alert">
-            <p>Could not load your accounts.</p>
-            <p>{error.message}</p>
+          <ProblemAlert title="Could not load your accounts." error={error}>
             <button type="button" onClick={() => refetch()}>
               Try again
             </button>
-          </div>
+          </ProblemAlert>
         )}
         {upload.isError && (
-          <div role="alert">
-            <p>Could not upload the statement.</p>
-            <p>{upload.error.message}</p>
-          </div>
+          <ProblemAlert title="Could not upload the statement." error={upload.error} />
         )}
         {addAccounts.isError && (
-          <div role="alert">
-            <p>Could not add the providers.</p>
-            <p>{addAccounts.error.message}</p>
-          </div>
+          <ProblemAlert title="Could not add the providers." error={addAccounts.error} />
         )}
         {removeAccount.isError && (
-          <div role="alert">
-            <p>Could not remove {removeAccount.variables.providerName}.</p>
-            <p>{removeAccount.error.message}</p>
-          </div>
+          <ProblemAlert
+            title={`Could not remove ${removeAccount.variables.providerName}.`}
+            error={removeAccount.error}
+          />
         )}
         {submission.isError && (
-          <div role="alert">
-            <p>Could not submit.</p>
-            <p>{submission.error.message}</p>
+          <ProblemAlert title="Could not submit." error={submission.error}>
             {refusedFor.length > 0 && (
               <ul>
                 {refusedFor.map((blocker) => (
@@ -142,7 +133,7 @@ function App() {
                 ))}
               </ul>
             )}
-          </div>
+          </ProblemAlert>
         )}
       </div>
       {data && (
