@@ -125,27 +125,34 @@ test('scenario 20: while the list is loading, the page says so', async () => {
   expect(screen.getByRole('status').textContent).toBe('')
 })
 
-test('scenario 20: when the list fails to load, the page says so and Try again reloads it', async () => {
+function problem(status: number, title: string, detail: string) {
+  return HttpResponse.json(
+    { title, status, detail },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  )
+}
+
+test('scenario 20: when the list fails to load, the page says why and Try again reloads it', async () => {
   const user = userEvent.setup()
+  let serverDown = true
   server.use(
-    http.get(
-      '/api/accounts',
-      () =>
-        HttpResponse.json(
-          { title: 'Internal Server Error', status: 500, detail: 'Something went wrong.' },
-          { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
-        ),
-      { once: true },
+    http.get('/api/accounts', () =>
+      serverDown
+        ? problem(500, 'Internal Server Error', 'The account store is not answering.')
+        : HttpResponse.json(seedList),
     ),
   )
   renderPage()
 
-  const message = screen.getByRole('status')
-  expect(await within(message).findByText('Could not load your accounts.')).toBeTruthy()
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Could not load your accounts.')).toBeTruthy()
+  expect(within(alert).getByText('The account store is not answering.')).toBeTruthy()
   expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
 
-  await user.click(within(message).getByRole('button', { name: 'Try again' }))
+  serverDown = false
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
 
   expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
-  expect(message.textContent).toBe('')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe('')
 })
