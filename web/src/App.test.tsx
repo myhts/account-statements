@@ -199,6 +199,41 @@ test('scenario 9: when the list changed behind the page, a refused Submit shows 
   ])
 })
 
+test('Submit is off while a submission is being sent, then the page says it was submitted', async () => {
+  const user = userEvent.setup()
+  const allReady = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status === 'UPLOADED'),
+    ready: 2,
+    total: 2,
+    canSubmit: true,
+    blockers: [],
+  }
+  let answerSubmission = () => {}
+  const submissionAnswered = new Promise<void>((resolve) => {
+    answerSubmission = resolve
+  })
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(allReady)),
+    http.post('/api/submission', async () => {
+      await submissionAnswered
+      return HttpResponse.json({ submittedAt: '2026-12-08T10:15:00Z' })
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 2 ready')
+
+  const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(false)
+  await user.click(submit)
+  expect(submit.disabled).toBe(true)
+
+  answerSubmission()
+  const message = screen.getByRole('status')
+  expect(await within(message).findByText('Your statements were submitted.')).toBeTruthy()
+  expect(message.querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-08T10:15:00Z')
+})
+
 test('an empty list says so', async () => {
   server.use(
     http.get('/api/accounts', () =>
