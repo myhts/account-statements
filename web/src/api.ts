@@ -122,6 +122,40 @@ export function useUploadStatement() {
   })
 }
 
+export type Provider = { id: number; name: string }
+
+const providersKey = ['providers'] as const
+
+/** The providers not yet added, by name. */
+export function useProviders() {
+  return useQuery({
+    queryKey: providersKey,
+    queryFn: () => getJson<Provider[]>('/api/providers'),
+  })
+}
+
+/**
+ * An add or a remove changes both lists: a provider moves between the accounts and the providers
+ * not yet added. The providers are read again only while the add panel is open to show them.
+ */
+function useReadListsAgain() {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: accountsKey }),
+      queryClient.invalidateQueries({ queryKey: providersKey }),
+    ])
+}
+
+export function useAddAccounts() {
+  const readListsAgain = useReadListsAgain()
+  return useMutation({
+    mutationFn: (providerIds: number[]) =>
+      sendJson<AccountList>('POST', '/api/accounts', { providerIds }),
+    onSuccess: readListsAgain,
+  })
+}
+
 export type Submission = { submittedAt: string }
 
 /** A refusal (422) means the list changed behind the page, so the page reads it again. */
