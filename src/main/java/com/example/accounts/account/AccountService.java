@@ -2,9 +2,10 @@ package com.example.accounts.account;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -52,28 +53,9 @@ public class AccountService {
 	 */
 	@Transactional
 	public AccountList add(List<Long> providerIds) {
-		List<Long> listedTwice = providerIds.stream()
-				.filter(id -> Collections.frequency(providerIds, id) > 1)
-				.distinct()
-				.toList();
-		if (!listedTwice.isEmpty()) {
-			throw new ProviderListedTwiceException(listedTwice.size() == 1
-					? "Provider id " + listedTwice.get(0) + " is listed more than once."
-					: "Provider ids " + joined(listedTwice) + " are listed more than once.");
-		}
-		Map<Long, Provider> byId = providers.findAllById(providerIds).stream()
-				.collect(Collectors.toMap(Provider::getId, Function.identity()));
-		List<Long> unknown = providerIds.stream().filter(id -> !byId.containsKey(id)).toList();
-		if (!unknown.isEmpty()) {
-			throw new ProviderNotFoundException(
-					(unknown.size() == 1 ? "No provider has id " : "No provider has ids ") + joined(unknown) + ".");
-		}
-		List<Account> alreadyAdded = accounts.findByProviderIdIn(providerIds);
-		if (!alreadyAdded.isEmpty()) {
-			throw new ProviderAlreadyAddedException("Already added: " + alreadyAdded.stream()
-					.map(account -> account.getProvider().getName() + " (id " + account.getProvider().getId() + ")")
-					.collect(Collectors.joining(", ")) + ".");
-		}
+		refuseRepeats(providerIds);
+		Map<Long, Provider> byId = findProviders(providerIds);
+		refuseAlreadyAdded(providerIds);
 		providerIds.forEach(id -> accounts.save(new Account(byId.get(id), null)));
 		return list();
 	}
@@ -96,8 +78,46 @@ public class AccountService {
 				"No account has id " + accountId + "."));
 	}
 
-	private static String joined(List<Long> ids) {
-		return ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
+	/** Each repeated id once, in the order it first appears. */
+	private static void refuseRepeats(List<Long> providerIds) {
+		Set<Long> seen = new HashSet<>();
+		Set<Long> repeated = new HashSet<>();
+		for (Long id : providerIds) {
+			if (!seen.add(id)) {
+				repeated.add(id);
+			}
+		}
+		if (!repeated.isEmpty()) {
+			List<Long> listedTwice = providerIds.stream().filter(repeated::contains).distinct().toList();
+			throw new ProviderListedTwiceException("Provider " + idOrIds(listedTwice)
+					+ (listedTwice.size() == 1 ? " is" : " are") + " listed more than once.");
+		}
+	}
+
+	/** Every unknown id is named, not just the first. */
+	private Map<Long, Provider> findProviders(List<Long> providerIds) {
+		Map<Long, Provider> byId = providers.findAllById(providerIds).stream()
+				.collect(Collectors.toMap(Provider::getId, Function.identity()));
+		List<Long> unknown = providerIds.stream().filter(id -> !byId.containsKey(id)).toList();
+		if (!unknown.isEmpty()) {
+			throw new ProviderNotFoundException("No provider has " + idOrIds(unknown) + ".");
+		}
+		return byId;
+	}
+
+	private void refuseAlreadyAdded(List<Long> providerIds) {
+		List<Account> alreadyAdded = accounts.findByProviderIdIn(providerIds);
+		if (!alreadyAdded.isEmpty()) {
+			throw new ProviderAlreadyAddedException("Already added: " + alreadyAdded.stream()
+					.map(account -> account.getProvider().getName() + " (id " + account.getProvider().getId() + ")")
+					.collect(Collectors.joining(", ")) + ".");
+		}
+	}
+
+	/** "id 5" or "ids 5, 6". */
+	private static String idOrIds(List<Long> ids) {
+		return (ids.size() == 1 ? "id " : "ids ")
+				+ ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
 	}
 
 	private static AccountView toView(Account account, LocalDate today) {
