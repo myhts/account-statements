@@ -57,4 +57,39 @@ test("the client's journey from the seed to a submission", async ({ page }) => {
   await page.getByRole('button', { name: 'Remove Aviva', exact: true }).click()
   await expect(page.getByText('2 of 5 ready')).toBeVisible()
   await expect(rows.getByRole('cell', { name: 'Aviva', exact: true })).toHaveCount(0)
+
+  // A recent statement for each account that is not ready, so every one becomes Uploaded.
+  const statementDate = localDateDaysAgo(7)
+  const uploads = [
+    ['HSBC', 'hsbc-statement.pdf', '3 of 5 ready'],
+    ['Vanguard', 'vanguard-statement-new.pdf', '4 of 5 ready'],
+    ['AJ Bell', 'aj-bell-statement.pdf', '5 of 5 ready'],
+  ]
+  for (const [providerName, fileName, count] of uploads) {
+    await page
+      .getByRole('button', { name: `Upload statement for ${providerName}`, exact: true })
+      .click()
+    const form = page.getByRole('form', { name: `Upload a statement for ${providerName}` })
+    await form.getByLabel('Statement file').setInputFiles({
+      name: fileName,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4'),
+    })
+    await form.getByLabel('Statement date').fill(statementDate)
+    await form.getByRole('button', { name: 'Upload', exact: true }).click()
+    await expect(page.getByText(count)).toBeVisible()
+    await expect(form).toBeHidden()
+  }
+
+  await expect(submit).toBeEnabled()
+  await submit.click()
+  await expect(page.getByRole('status')).toContainText('Your statements were submitted.')
 })
+
+/** The browser's local date, `days` before today, as YYYY-MM-DD. */
+function localDateDaysAgo(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  const twoDigits = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
+}
