@@ -46,8 +46,16 @@ function App() {
   }
 
   function openUpload(accountId: number) {
-    upload.reset()
+    clearMessages()
     setUploadingFor(accountId)
+  }
+
+  // Closing the panel leaves the message alone; only opening it starts something new.
+  function toggleAdding() {
+    if (!adding) {
+      clearMessages()
+    }
+    setAdding(!adding)
   }
 
   function sendUpload(accountId: number, statement: Statement) {
@@ -202,7 +210,7 @@ function App() {
             type="button"
             aria-expanded={adding}
             aria-controls={addPanelId}
-            onClick={() => setAdding(!adding)}
+            onClick={toggleAdding}
           >
             Add provider
           </button>
