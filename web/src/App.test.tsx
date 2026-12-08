@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
+import { createQueryClient } from './api.ts'
 import App from './App.tsx'
 
 // The spec's seed, as the server sends it: Barclays uploaded, HSBC missing,
@@ -51,8 +52,13 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
+// The production client and its retry policy; only the wait between retries is cut.
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = createQueryClient()
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },
+  })
   render(
     <QueryClientProvider client={queryClient}>
       <App />
@@ -155,4 +161,31 @@ test('scenario 20: when the list fails to load, the page says why and Try again 
   expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('status').textContent).toBe('')
+})
+
+test('a server error is retried once, so a blip never shows the failure', async () => {
+  server.use(
+    http.get('/api/accounts', () => problem(503, 'Service Unavailable', 'Restarting.'), {
+      once: true,
+    }),
+  )
+  renderPage()
+
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('a client error is not retried: asking again would get the same answer', async () => {
+  let requests = 0
+  server.use(
+    http.get('/api/accounts', () => {
+      requests += 1
+      return problem(403, 'Forbidden', 'You may not see these accounts.')
+    }),
+  )
+  renderPage()
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('You may not see these accounts.')).toBeTruthy()
+  expect(requests).toBe(1)
 })

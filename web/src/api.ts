@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { QueryClient, useQuery } from '@tanstack/react-query'
 
 export type StatementStatus = 'MISSING' | 'UPLOADED' | 'OUTDATED'
 
@@ -79,4 +79,20 @@ export function getAccounts(): Promise<AccountList> {
 
 export function useAccounts() {
   return useQuery({ queryKey: ['accounts'], queryFn: getAccounts })
+}
+
+/**
+ * Retry once for a network blip or a server error, never for a 4xx: asking again
+ * won't change the server's mind.
+ */
+export function retryUnlessClientError(failureCount: number, error: Error): boolean {
+  const clientError = error instanceof ProblemError && error.status >= 400 && error.status < 500
+  return !clientError && failureCount < 1
+}
+
+/** The one QueryClient setup, used by the app and by its tests. */
+export function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: retryUnlessClientError, staleTime: 10_000 } },
+  })
 }
