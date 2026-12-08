@@ -16,10 +16,8 @@ import com.example.accounts.statement.AccountStatus;
 import com.example.accounts.statement.Readiness;
 import com.example.accounts.statement.StatementRules;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountService {
@@ -68,7 +66,7 @@ public class AccountService {
 	public AccountList upload(Long accountId, Statement statement) {
 		LocalDate today = LocalDate.now(clock);
 		if (statement.statementDate().isAfter(today)) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+			throw new StatementDateAfterTodayException(
 					"statementDate " + statement.statementDate() + " is after today, " + today + ".");
 		}
 		find(accountId).replaceStatement(statement);
