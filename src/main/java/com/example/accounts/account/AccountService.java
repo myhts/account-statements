@@ -80,11 +80,22 @@ public class AccountService {
 		return list();
 	}
 
+	/** The statement is part of the account, so it goes with it. */
+	@Transactional
+	public void remove(Long accountId) {
+		accounts.delete(find(accountId));
+	}
+
 	@Transactional(readOnly = true)
 	public List<ProviderView> providersNotYetAdded() {
 		return accounts.findProvidersWithoutAccount().stream()
 				.map(provider -> new ProviderView(provider.getId(), provider.getName()))
 				.toList();
+	}
+
+	private Account find(Long accountId) {
+		return accounts.findById(accountId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+				"No account has id " + accountId + "."));
 	}
 
 	private static String joined(List<Long> ids) {

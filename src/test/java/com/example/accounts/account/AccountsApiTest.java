@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
@@ -149,6 +150,37 @@ class AccountsApiTest {
 				.expectBody().jsonPath("$.detail").isEqualTo("Provider id 5 is listed more than once.");
 
 		assertNothingAdded();
+	}
+
+	@Test
+	void removingAnAccountTakesItsStatementAndLetsTheProviderBeAddedAgain() {
+		client.delete().uri("/api/accounts/1").exchange()
+				.expectStatus().isNoContent();
+
+		client.get().uri("/api/accounts").exchange()
+				.expectBody()
+				.jsonPath("$.accounts[*].providerName").isEqualTo(List.of("HSBC", "Vanguard", "Fidelity"))
+				.jsonPath("$.ready").isEqualTo(1)
+				.jsonPath("$.total").isEqualTo(3);
+		client.get().uri("/api/providers").exchange()
+				.expectBody().jsonPath("$[0]").isEqualTo(Map.of("id", 5, "name", "AJ Bell"))
+				.jsonPath("$[2]").isEqualTo(Map.of("id", 1, "name", "Barclays"));
+
+		add("""
+				{"providerIds": [1]}""")
+				.expectStatus().isCreated()
+				.expectBody()
+				.jsonPath("$.accounts[3].providerName").isEqualTo("Barclays")
+				.jsonPath("$.accounts[3].status").isEqualTo("MISSING")
+				.jsonPath("$.accounts[3].statement").isEqualTo(null);
+	}
+
+	@Test
+	void removingAnUnknownAccountIsNotFound() {
+		client.delete().uri("/api/accounts/99").exchange()
+				.expectStatus().isNotFound()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail").isEqualTo("No account has id 99.");
 	}
 
 	private void assertNothingAdded() {
