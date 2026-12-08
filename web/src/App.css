@@ -336,3 +336,110 @@ button:disabled {
     display: none;
   }
 }
+
+/* The upload form and the add panel open above the foot. */
+.panel {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+form.panel,
+.panel form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.panel h2 {
+  flex-basis: 100%;
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.panel label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.panel input[type='search'],
+.panel input[type='date'] {
+  padding: 4px 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.panel form > p {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.picks {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+/* "Add provider" on the left; Submit on the right, with its reason beside it. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 20px;
+}
+
+.foot-submit {
+  display: flex;
+  flex: 1 1 260px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.reason {
+  max-width: 44ch;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.btn-ghost {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn-primary {
+  padding: 9px 20px;
+  border-color: var(--accent);
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 13.5px;
+}
+
+.btn-primary:hover:enabled {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink);
+}

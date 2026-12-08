@@ -228,24 +228,32 @@ function App() {
               onUpload={(statement) => sendUpload(uploadAccount.id, statement)}
             />
           )}
-          <button
-            type="button"
-            aria-expanded={adding}
-            aria-controls={addPanelId}
-            onClick={toggleAdding}
-          >
-            Add provider
-          </button>
           {adding && <AddProviders id={addPanelId} pending={addAccounts.isPending} onAdd={add} />}
-          <button
-            type="button"
-            disabled={!data.canSubmit || submission.isPending}
-            aria-describedby={submitReasonId}
-            onClick={submit}
-          >
-            Submit
-          </button>
-          <p id={submitReasonId}>{submitReason(data)}</p>
+          <div className="foot">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              aria-expanded={adding}
+              aria-controls={addPanelId}
+              onClick={toggleAdding}
+            >
+              <span aria-hidden="true">+</span> Add provider
+            </button>
+            <div className="foot-submit">
+              <p id={submitReasonId} className="reason">
+                {submitReason(data)}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!data.canSubmit || submission.isPending}
+                aria-describedby={submitReasonId}
+                onClick={submit}
+              >
+                Submit
+              </button>
+            </div>
+          </div>
         </>
       )}
     </main>
