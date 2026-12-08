@@ -1,5 +1,13 @@
 import { useId, useState } from 'react'
-import { type AccountList, type StatementStatus, statusLabels, useAccounts } from './api.ts'
+import {
+  type AccountList,
+  type Statement,
+  type StatementStatus,
+  statusLabels,
+  useAccounts,
+  useUploadStatement,
+} from './api.ts'
+import UploadForm from './UploadForm.tsx'
 
 const allStatuses = 'ALL'
 type StatusFilter = StatementStatus | typeof allStatuses
@@ -9,6 +17,18 @@ function App() {
   const [shown, setShown] = useState<StatusFilter>(allStatuses)
   const filterId = useId()
   const submitReasonId = useId()
+  const upload = useUploadStatement()
+  const [uploadingFor, setUploadingFor] = useState<number | null>(null)
+  const uploadAccount = data?.accounts.find((account) => account.id === uploadingFor)
+
+  function openUpload(accountId: number) {
+    upload.reset()
+    setUploadingFor(accountId)
+  }
+
+  function sendUpload(accountId: number, statement: Statement) {
+    upload.mutate({ accountId, ...statement }, { onSuccess: () => setUploadingFor(null) })
+  }
 
   const accounts =
     data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
@@ -60,6 +80,7 @@ function App() {
                   <th scope="col">Provider</th>
                   <th scope="col">Status</th>
                   <th scope="col">Statement</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -68,10 +89,23 @@ function App() {
                     <td>{account.providerName}</td>
                     <td>{statusLabels[account.status]}</td>
                     <td>{account.statement?.fileName}</td>
+                    <td>
+                      <button type="button" onClick={() => openUpload(account.id)}>
+                        Upload statement for {account.providerName}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          )}
+          {uploadAccount && (
+            <UploadForm
+              key={uploadAccount.id}
+              providerName={uploadAccount.providerName}
+              pending={upload.isPending}
+              onUpload={(statement) => sendUpload(uploadAccount.id, statement)}
+            />
           )}
           <button type="button" disabled={!data.canSubmit} aria-describedby={submitReasonId}>
             Submit

@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 export type StatementStatus = 'MISSING' | 'UPLOADED' | 'OUTDATED'
 
@@ -65,20 +65,47 @@ async function toProblemError(response: Response): Promise<ProblemError> {
 }
 
 /** The only code that calls fetch. */
-export async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' } })
+export async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(body)
+  }
+  const response = await fetch(path, init)
   if (!response.ok) {
     throw await toProblemError(response)
   }
   return (await response.json()) as T
 }
 
+export function getJson<T>(path: string): Promise<T> {
+  return sendJson<T>('GET', path)
+}
+
+const accountsKey = ['accounts'] as const
+
 export function getAccounts(): Promise<AccountList> {
   return getJson<AccountList>('/api/accounts')
 }
 
 export function useAccounts() {
-  return useQuery({ queryKey: ['accounts'], queryFn: getAccounts })
+  return useQuery({ queryKey: accountsKey, queryFn: getAccounts })
+}
+
+export type StatementUpload = Statement & { accountId: number }
+
+/** The reply's list is not put in the cache: the page reads the list again, as after every action. */
+export function useUploadStatement() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ accountId, fileName, statementDate }: StatementUpload) =>
+      sendJson<AccountList>('PUT', `/api/accounts/${accountId}/statement`, {
+        fileName,
+        statementDate,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountsKey }),
+  })
 }
 
 /**

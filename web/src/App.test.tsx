@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -67,11 +67,17 @@ function renderPage() {
 }
 
 // Each body row as the user reads it: provider, status, statement file name.
+// The cells after those hold the row's actions.
 function rowsShown() {
   const table = screen.getByRole('table', { name: 'Accounts' })
   return within(table)
     .getAllByRole('row')
-    .map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent))
+    .map((row) =>
+      within(row)
+        .queryAllByRole('cell')
+        .slice(0, 3)
+        .map((cell) => cell.textContent),
+    )
     .filter((cells) => cells.length > 0)
 }
 
@@ -102,6 +108,51 @@ test('Submit is off on the 2 of 4 ready list, with the reason beside it', async 
   expect(descriptionOf(submit)).toBe(
     "You can't submit yet: HSBC is Missing, Vanguard is Outdated",
   )
+})
+
+test('scenario 10: uploading a statement on a Missing account makes it Uploaded and the count goes up', async () => {
+  const user = userEvent.setup()
+  const hsbcUploaded = {
+    ...seedList,
+    accounts: seedList.accounts.map((account) =>
+      account.providerName === 'HSBC'
+        ? {
+            ...account,
+            status: 'UPLOADED',
+            statement: { fileName: 'hsbc-november.pdf', statementDate: '2026-11-30' },
+          }
+        : account,
+    ),
+    ready: 3,
+    blockers: [{ providerName: 'Vanguard', status: 'OUTDATED' }],
+  }
+  let list = seedList
+  let uploaded: unknown
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.put('/api/accounts/2/statement', async ({ request }) => {
+      uploaded = await request.json()
+      list = hsbcUploaded
+      return HttpResponse.json(hsbcUploaded)
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  await user.click(screen.getByRole('button', { name: 'Upload statement for HSBC' }))
+  const form = screen.getByRole('form', { name: 'Upload a statement for HSBC' })
+  await user.upload(
+    within(form).getByLabelText('Statement file'),
+    new File(['%PDF'], 'hsbc-november.pdf', { type: 'application/pdf' }),
+  )
+  await user.type(within(form).getByLabelText('Statement date'), '2026-11-30')
+  // jsdom doesn't see a file that user-event picked, so its check of the `required` file input
+  // would stop a click on Upload. The form is sent directly instead.
+  fireEvent.submit(form)
+
+  expect(await screen.findByText('3 of 4 ready')).toBeTruthy()
+  expect(uploaded).toEqual({ fileName: 'hsbc-november.pdf', statementDate: '2026-11-30' })
+  expect(rowsShown()).toContainEqual(['HSBC', 'Uploaded', 'hsbc-november.pdf'])
 })
 
 test('an empty list says so', async () => {
