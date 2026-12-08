@@ -1,6 +1,7 @@
 package com.example.accounts.statement;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 
 public final class StatementRules {
@@ -23,6 +24,15 @@ public final class StatementRules {
 			return StatementStatus.OUTDATED;
 		}
 		return StatementStatus.UPLOADED;
+	}
+
+	public static Readiness readiness(List<AccountStatus> accounts) {
+		List<Blocker> blockers = accounts.stream()
+				.filter(account -> account.status() != StatementStatus.UPLOADED)
+				.map(account -> new Blocker(account.providerName(), account.status()))
+				.toList();
+		int total = accounts.size();
+		return new Readiness(total - blockers.size(), total, total > 0 && blockers.isEmpty(), blockers);
 	}
 
 }
