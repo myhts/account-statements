@@ -11,6 +11,8 @@ function App() {
 
   const accounts =
     data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
+  const noAccounts = data?.accounts.length === 0
+  const noneMatch = data !== undefined && !noAccounts && accounts.length === 0
 
   return (
     <main>
@@ -19,7 +21,8 @@ function App() {
         {/* Always rendered, so screen readers announce each change to it. */}
         <div role="status">
           {isPending && <p>Loading your accounts…</p>}
-          {data?.accounts.length === 0 && <p>No accounts yet.</p>}
+          {noAccounts && <p>No accounts yet.</p>}
+          {noneMatch && <p>No accounts match this filter.</p>}
         </div>
         {isError && (
           <div role="alert">
@@ -49,24 +52,26 @@ function App() {
               </option>
             ))}
           </select>
-          <table aria-label="Accounts">
-            <thead>
-              <tr>
-                <th scope="col">Provider</th>
-                <th scope="col">Status</th>
-                <th scope="col">Statement</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.map((account) => (
-                <tr key={account.id}>
-                  <td>{account.providerName}</td>
-                  <td>{statusLabels[account.status]}</td>
-                  <td>{account.statement?.fileName}</td>
+          {accounts.length > 0 && (
+            <table aria-label="Accounts">
+              <thead>
+                <tr>
+                  <th scope="col">Provider</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Statement</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td>{account.providerName}</td>
+                    <td>{statusLabels[account.status]}</td>
+                    <td>{account.statement?.fileName}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </>
       )}
     </main>

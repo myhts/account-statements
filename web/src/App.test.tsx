@@ -98,6 +98,7 @@ test('an empty list says so', async () => {
   const message = screen.getByRole('status')
   expect(await within(message).findByText('No accounts yet.')).toBeTruthy()
   expect(screen.getByText('0 of 0 ready')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
 })
 
 test('scenario 19: showing only Missing hides the other rows and leaves the count alone', async () => {
@@ -109,6 +110,25 @@ test('scenario 19: showing only Missing hides the other rows and leaves the coun
 
   expect(rowsShown()).toEqual([['HSBC', 'Missing', '']])
   expect(screen.getByText('2 of 4 ready')).toBeTruthy()
+})
+
+test('a filter that matches no account says so, and leaves the count alone', async () => {
+  const user = userEvent.setup()
+  const nothingOutdated = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status !== 'OUTDATED'),
+    ready: 2,
+    total: 3,
+  }
+  server.use(http.get('/api/accounts', () => HttpResponse.json(nothingOutdated)))
+  renderPage()
+  await screen.findByText('2 of 3 ready')
+
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'Outdated')
+
+  expect(within(screen.getByRole('status')).getByText('No accounts match this filter.')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
+  expect(screen.getByText('2 of 3 ready')).toBeTruthy()
 })
 
 test('scenario 20: while the list is loading, the page says so', async () => {
