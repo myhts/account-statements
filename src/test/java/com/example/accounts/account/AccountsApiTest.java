@@ -252,6 +252,57 @@ class AccountsApiTest {
 		assertHsbcStillMissing();
 	}
 
+	@Test
+	void incompleteSetIsRefusedNamingEachBlocker() {
+		submit()
+				.expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().json("""
+						{
+						  "status": 422,
+						  "detail": "Not ready to submit: HSBC is Missing, Vanguard is Outdated.",
+						  "blockers": [
+						    {"providerName": "HSBC", "status": "MISSING"},
+						    {"providerName": "Vanguard", "status": "OUTDATED"}
+						  ]
+						}
+						""");
+	}
+
+	@Test
+	void setWithNoAccountsIsRefusedWithNoBlockers() {
+		for (long id = 1; id <= 4; id++) {
+			client.delete().uri("/api/accounts/{id}", id).exchange().expectStatus().isNoContent();
+		}
+
+		submit()
+				.expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().json("""
+						{"detail": "Add at least one provider to submit.", "blockers": []}
+						""");
+	}
+
+	@Test
+	void setWhereEveryAccountIsReadyIsSubmittedWithTheTime() {
+		upload(2, """
+				{"fileName": "hsbc-statement.pdf", "statementDate": "2026-06-10"}""")
+				.expectStatus().isOk();
+		upload(3, """
+				{"fileName": "vanguard-statement.pdf", "statementDate": "2026-06-01"}""")
+				.expectStatus().isOk();
+
+		submit()
+				.expectStatus().isOk()
+				.expectBody().json("""
+						{"submittedAt": "2026-06-15T12:00:00Z"}
+						""", JsonCompareMode.STRICT);
+	}
+
+	private ResponseSpec submit() {
+		return client.post().uri("/api/submission").exchange();
+	}
+
 	private void assertHsbcStillMissing() {
 		client.get().uri("/api/accounts").exchange()
 				.expectBody().jsonPath("$.accounts[1].status").isEqualTo("MISSING");
