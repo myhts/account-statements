@@ -14,10 +14,8 @@ import com.example.accounts.statement.AccountStatus;
 import com.example.accounts.statement.Readiness;
 import com.example.accounts.statement.StatementRules;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountService {
@@ -59,7 +57,7 @@ public class AccountService {
 				.distinct()
 				.toList();
 		if (!listedTwice.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, listedTwice.size() == 1
+			throw new ProviderListedTwiceException(listedTwice.size() == 1
 					? "Provider id " + listedTwice.get(0) + " is listed more than once."
 					: "Provider ids " + joined(listedTwice) + " are listed more than once.");
 		}
@@ -67,12 +65,12 @@ public class AccountService {
 				.collect(Collectors.toMap(Provider::getId, Function.identity()));
 		List<Long> unknown = providerIds.stream().filter(id -> !byId.containsKey(id)).toList();
 		if (!unknown.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+			throw new ProviderNotFoundException(
 					(unknown.size() == 1 ? "No provider has id " : "No provider has ids ") + joined(unknown) + ".");
 		}
 		List<Account> alreadyAdded = accounts.findByProviderIdIn(providerIds);
 		if (!alreadyAdded.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Already added: " + alreadyAdded.stream()
+			throw new ProviderAlreadyAddedException("Already added: " + alreadyAdded.stream()
 					.map(account -> account.getProvider().getName() + " (id " + account.getProvider().getId() + ")")
 					.collect(Collectors.joining(", ")) + ".");
 		}
@@ -94,7 +92,7 @@ public class AccountService {
 	}
 
 	private Account find(Long accountId) {
-		return accounts.findById(accountId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+		return accounts.findById(accountId).orElseThrow(() -> new AccountNotFoundException(
 				"No account has id " + accountId + "."));
 	}
 
