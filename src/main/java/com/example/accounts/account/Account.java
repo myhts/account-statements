@@ -50,4 +50,9 @@ public class Account {
 		return statement;
 	}
 
+	/** An account has one statement, so an upload replaces whatever was there. */
+	public void replaceStatement(Statement statement) {
+		this.statement = statement;
+	}
+
 }
