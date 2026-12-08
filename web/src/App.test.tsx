@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
@@ -78,4 +79,15 @@ test('lists each account with its status and statement, and reads 2 of 4 ready',
     ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
     ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
   ])
+})
+
+test('scenario 19: showing only Missing hides the other rows and leaves the count alone', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'Missing')
+
+  expect(rowsShown()).toEqual([['HSBC', 'Missing', '']])
+  expect(screen.getByText('2 of 4 ready')).toBeTruthy()
 })

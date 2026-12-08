@@ -1,7 +1,16 @@
-import { statusLabels, useAccounts } from './api.ts'
+import { useId, useState } from 'react'
+import { type StatementStatus, statusLabels, useAccounts } from './api.ts'
+
+const allStatuses = 'ALL'
+type StatusFilter = StatementStatus | typeof allStatuses
 
 function App() {
   const { data } = useAccounts()
+  const [shown, setShown] = useState<StatusFilter>(allStatuses)
+  const filterId = useId()
+
+  const accounts =
+    data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
 
   return (
     <main>
@@ -11,6 +20,19 @@ function App() {
           <p>
             {data.ready} of {data.total} ready
           </p>
+          <label htmlFor={filterId}>Show</label>
+          <select
+            id={filterId}
+            value={shown}
+            onChange={(event) => setShown(event.target.value as StatusFilter)}
+          >
+            <option value={allStatuses}>All statuses</option>
+            {Object.entries(statusLabels).map(([status, label]) => (
+              <option key={status} value={status}>
+                {label}
+              </option>
+            ))}
+          </select>
           <table aria-label="Accounts">
             <thead>
               <tr>
@@ -20,7 +42,7 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {data.accounts.map((account) => (
+              {accounts.map((account) => (
                 <tr key={account.id}>
                   <td>{account.providerName}</td>
                   <td>{statusLabels[account.status]}</td>
