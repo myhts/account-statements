@@ -155,47 +155,64 @@ function App() {
       </div>
       {data && (
         <>
-          <label htmlFor={filterId}>Show</label>
-          <select
-            id={filterId}
-            value={shown}
-            onChange={(event) => setShown(event.target.value as StatusFilter)}
-          >
-            <option value={allStatuses}>All statuses</option>
-            {Object.entries(statusLabels).map(([status, label]) => (
-              <option key={status} value={status}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <div className="filter">
+            <label htmlFor={filterId}>Show</label>
+            <select
+              id={filterId}
+              value={shown}
+              onChange={(event) => setShown(event.target.value as StatusFilter)}
+            >
+              <option value={allStatuses}>All statuses</option>
+              {Object.entries(statusLabels).map(([status, label]) => (
+                <option key={status} value={status}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
           {accounts.length > 0 && (
-            <table aria-label="Accounts">
-              <thead>
+            <table className="accounts" aria-label="Accounts">
+              {/* Hidden from sight only: screen readers still read each cell's column. */}
+              <thead className="visually-hidden">
                 <tr>
                   <th scope="col">Provider</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Statement</th>
+                  <th scope="col" className="file">
+                    Statement
+                  </th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {accounts.map((account) => (
                   <tr key={account.id}>
-                    <td>{account.providerName}</td>
-                    <td>{statusLabels[account.status]}</td>
-                    <td>{account.statement?.fileName}</td>
-                    <td>
-                      <button type="button" onClick={() => openUpload(account.id)}>
-                        Upload statement for {account.providerName}
+                    <td className="provider">{account.providerName}</td>
+                    <td className="status">
+                      <span className="pill" data-status={account.status}>
+                        {statusLabels[account.status]}
+                      </span>
+                    </td>
+                    <td className="file">{account.statement?.fileName}</td>
+                    {/* Short visible text; the aria-label keeps the full name, so it is spoken the same. */}
+                    <td className="actions">
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-label={`Upload statement for ${account.providerName}`}
+                        onClick={() => openUpload(account.id)}
+                      >
+                        Upload
                       </button>
                       <button
                         type="button"
+                        className="btn-icon"
+                        aria-label={`Remove ${account.providerName}`}
                         disabled={
                           removeAccount.isPending && removeAccount.variables.id === account.id
                         }
                         onClick={() => remove(account)}
                       >
-                        Remove {account.providerName}
+                        ×
                       </button>
                     </td>
                   </tr>
