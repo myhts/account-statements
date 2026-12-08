@@ -26,6 +26,7 @@ function App() {
             </button>
           </>
         )}
+        {data?.accounts.length === 0 && <p>No accounts yet.</p>}
       </div>
       {data && (
         <>

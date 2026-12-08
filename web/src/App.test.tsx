@@ -81,6 +81,19 @@ test('lists each account with its status and statement, and reads 2 of 4 ready',
   ])
 })
 
+test('an empty list says so', async () => {
+  server.use(
+    http.get('/api/accounts', () =>
+      HttpResponse.json({ accounts: [], ready: 0, total: 0, canSubmit: false, blockers: [] }),
+    ),
+  )
+  renderPage()
+
+  const message = screen.getByRole('status')
+  expect(await within(message).findByText('No accounts yet.')).toBeTruthy()
+  expect(screen.getByText('0 of 0 ready')).toBeTruthy()
+})
+
 test('scenario 19: showing only Missing hides the other rows and leaves the count alone', async () => {
   const user = userEvent.setup()
   renderPage()
