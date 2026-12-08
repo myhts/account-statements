@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)"
+    ]
+  },
+  "enabledPlugins": {
+    "pipeline@kits": true,
+    "spring@kits": true,
+    "spring-web@kits": true
+  },
+  "extraKnownMarketplaces": {
+    "kits": {
+      "source": {
+        "source": "github",
+        "repo": "myhts/claude-kits"
+      }
+    }
+  }
+}
