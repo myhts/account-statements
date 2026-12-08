@@ -24,18 +24,25 @@ function App() {
   const [uploadingFor, setUploadingFor] = useState<number | null>(null)
   const uploadAccount = data?.accounts.find((account) => account.id === uploadingFor)
 
+  const submission = useSubmission()
+  const refusedFor =
+    submission.error instanceof ProblemError ? submission.error.blockers : ([] as Blocker[])
+
+  // Starting an action clears the message the last one left, so only one stands at a time.
   function openUpload(accountId: number) {
     upload.reset()
     setUploadingFor(accountId)
   }
 
   function sendUpload(accountId: number, statement: Statement) {
+    submission.reset()
     upload.mutate({ accountId, ...statement }, { onSuccess: () => setUploadingFor(null) })
   }
 
-  const submission = useSubmission()
-  const refusedFor =
-    submission.error instanceof ProblemError ? submission.error.blockers : ([] as Blocker[])
+  function submit() {
+    upload.reset()
+    submission.mutate()
+  }
 
   const accounts =
     data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
@@ -51,6 +58,14 @@ function App() {
           {isPending && <p>Loading your accounts…</p>}
           {noAccounts && <p>No accounts yet.</p>}
           {noneMatch && <p>No accounts match this filter.</p>}
+          {submission.isSuccess && (
+            <p>
+              Your statements were submitted.{' '}
+              <time dateTime={submission.data.submittedAt}>
+                {new Date(submission.data.submittedAt).toLocaleString()}
+              </time>
+            </p>
+          )}
         </div>
         {isError && (
           <div role="alert">
@@ -59,6 +74,12 @@ function App() {
             <button type="button" onClick={() => refetch()}>
               Try again
             </button>
+          </div>
+        )}
+        {upload.isError && (
+          <div role="alert">
+            <p>Could not upload the statement.</p>
+            <p>{upload.error.message}</p>
           </div>
         )}
         {submission.isError && (
@@ -129,9 +150,9 @@ function App() {
           )}
           <button
             type="button"
-            disabled={!data.canSubmit}
+            disabled={!data.canSubmit || submission.isPending}
             aria-describedby={submitReasonId}
-            onClick={() => submission.mutate()}
+            onClick={submit}
           >
             Submit
           </button>
