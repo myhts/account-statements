@@ -155,6 +155,50 @@ test('scenario 10: uploading a statement on a Missing account makes it Uploaded 
   expect(rowsShown()).toContainEqual(['HSBC', 'Uploaded', 'hsbc-november.pdf'])
 })
 
+test('scenario 9: when the list changed behind the page, a refused Submit shows the blockers and reads the list again', async () => {
+  const user = userEvent.setup()
+  const allReady = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status === 'UPLOADED'),
+    ready: 2,
+    total: 2,
+    canSubmit: true,
+    blockers: [],
+  }
+  let list: typeof seedList = allReady
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.post('/api/submission', () =>
+      HttpResponse.json(
+        {
+          title: 'Unprocessable Entity',
+          status: 422,
+          detail: 'Your statements are not ready to submit.',
+          blockers: seedList.blockers,
+        },
+        { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    ),
+  )
+  renderPage()
+  await screen.findByText('2 of 2 ready')
+
+  list = seedList
+  await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Your statements are not ready to submit.')).toBeTruthy()
+  expect(within(alert).getByText('HSBC is Missing')).toBeTruthy()
+  expect(within(alert).getByText('Vanguard is Outdated')).toBeTruthy()
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['HSBC', 'Missing', ''],
+    ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+  ])
+})
+
 test('an empty list says so', async () => {
   server.use(
     http.get('/api/accounts', () =>

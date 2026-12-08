@@ -1,10 +1,13 @@
 import { useId, useState } from 'react'
 import {
   type AccountList,
+  type Blocker,
+  ProblemError,
   type Statement,
   type StatementStatus,
   statusLabels,
   useAccounts,
+  useSubmission,
   useUploadStatement,
 } from './api.ts'
 import UploadForm from './UploadForm.tsx'
@@ -30,6 +33,10 @@ function App() {
     upload.mutate({ accountId, ...statement }, { onSuccess: () => setUploadingFor(null) })
   }
 
+  const submission = useSubmission()
+  const refusedFor =
+    submission.error instanceof ProblemError ? submission.error.blockers : ([] as Blocker[])
+
   const accounts =
     data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
   const noAccounts = data?.accounts.length === 0
@@ -52,6 +59,19 @@ function App() {
             <button type="button" onClick={() => refetch()}>
               Try again
             </button>
+          </div>
+        )}
+        {submission.isError && (
+          <div role="alert">
+            <p>Could not submit.</p>
+            <p>{submission.error.message}</p>
+            {refusedFor.length > 0 && (
+              <ul>
+                {refusedFor.map((blocker) => (
+                  <li key={blocker.providerName}>{blockerText(blocker)}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
       </div>
@@ -107,7 +127,12 @@ function App() {
               onUpload={(statement) => sendUpload(uploadAccount.id, statement)}
             />
           )}
-          <button type="button" disabled={!data.canSubmit} aria-describedby={submitReasonId}>
+          <button
+            type="button"
+            disabled={!data.canSubmit}
+            aria-describedby={submitReasonId}
+            onClick={() => submission.mutate()}
+          >
             Submit
           </button>
           <p id={submitReasonId}>{submitReason(data)}</p>
@@ -125,8 +150,11 @@ function submitReason({ canSubmit, blockers }: AccountList) {
   if (blockers.length === 0) {
     return 'Add at least one provider to submit.'
   }
-  const named = blockers.map(({ providerName, status }) => `${providerName} is ${statusLabels[status]}`)
-  return `You can't submit yet: ${named.join(', ')}`
+  return `You can't submit yet: ${blockers.map(blockerText).join(', ')}`
+}
+
+function blockerText({ providerName, status }: Blocker) {
+  return `${providerName} is ${statusLabels[status]}`
 }
 
 export default App

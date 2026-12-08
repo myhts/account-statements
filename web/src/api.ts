@@ -39,17 +39,26 @@ export class ProblemError extends Error {
   readonly status: number
   readonly title: string
   readonly detail: string | undefined
+  /** The blockers a refused submission names; empty for every other problem. */
+  readonly blockers: Blocker[]
 
-  constructor(status: number, title: string, detail?: string, options?: ErrorOptions) {
+  constructor(
+    status: number,
+    title: string,
+    detail?: string,
+    blockers: Blocker[] = [],
+    options?: ErrorOptions,
+  ) {
     super(detail ?? title, options)
     this.name = 'ProblemError'
     this.status = status
     this.title = title
     this.detail = detail
+    this.blockers = blockers
   }
 }
 
-type ProblemDetail = { title?: string; detail?: string }
+type ProblemDetail = { title?: string; detail?: string; blockers?: Blocker[] }
 
 async function toProblemError(response: Response): Promise<ProblemError> {
   const statusText = response.statusText || `HTTP ${response.status}`
@@ -58,9 +67,14 @@ async function toProblemError(response: Response): Promise<ProblemError> {
   }
   try {
     const problem = (await response.json()) as ProblemDetail
-    return new ProblemError(response.status, problem.title ?? statusText, problem.detail)
+    return new ProblemError(
+      response.status,
+      problem.title ?? statusText,
+      problem.detail,
+      problem.blockers,
+    )
   } catch (cause) {
-    return new ProblemError(response.status, statusText, undefined, { cause })
+    return new ProblemError(response.status, statusText, undefined, [], { cause })
   }
 }
 
@@ -105,6 +119,21 @@ export function useUploadStatement() {
         statementDate,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accountsKey }),
+  })
+}
+
+export type Submission = { submittedAt: string }
+
+/** A refusal (422) means the list changed behind the page, so the page reads it again. */
+export function useSubmission() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => sendJson<Submission>('POST', '/api/submission'),
+    onError: (error) => {
+      if (error instanceof ProblemError && error.status === 422) {
+        return queryClient.invalidateQueries({ queryKey: accountsKey })
+      }
+    },
   })
 }
 
