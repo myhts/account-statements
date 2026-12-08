@@ -1,5 +1,16 @@
 import { useId, useState } from 'react'
-import { type StatementStatus, statusLabels, useAccounts } from './api.ts'
+import {
+  type AccountList,
+  type Blocker,
+  ProblemError,
+  type Statement,
+  type StatementStatus,
+  statusLabels,
+  useAccounts,
+  useSubmission,
+  useUploadStatement,
+} from './api.ts'
+import UploadForm from './UploadForm.tsx'
 
 const allStatuses = 'ALL'
 type StatusFilter = StatementStatus | typeof allStatuses
@@ -8,6 +19,30 @@ function App() {
   const { data, error, isPending, isError, refetch } = useAccounts()
   const [shown, setShown] = useState<StatusFilter>(allStatuses)
   const filterId = useId()
+  const submitReasonId = useId()
+  const upload = useUploadStatement()
+  const [uploadingFor, setUploadingFor] = useState<number | null>(null)
+  const uploadAccount = data?.accounts.find((account) => account.id === uploadingFor)
+
+  const submission = useSubmission()
+  const refusedFor =
+    submission.error instanceof ProblemError ? submission.error.blockers : ([] as Blocker[])
+
+  // Starting an action clears the message the last one left, so only one stands at a time.
+  function openUpload(accountId: number) {
+    upload.reset()
+    setUploadingFor(accountId)
+  }
+
+  function sendUpload(accountId: number, statement: Statement) {
+    submission.reset()
+    upload.mutate({ accountId, ...statement }, { onSuccess: () => setUploadingFor(null) })
+  }
+
+  function submit() {
+    upload.reset()
+    submission.mutate()
+  }
 
   const accounts =
     data?.accounts.filter((account) => shown === allStatuses || account.status === shown) ?? []
@@ -23,6 +58,14 @@ function App() {
           {isPending && <p>Loading your accounts…</p>}
           {noAccounts && <p>No accounts yet.</p>}
           {noneMatch && <p>No accounts match this filter.</p>}
+          {submission.isSuccess && (
+            <p>
+              Your statements were submitted.{' '}
+              <time dateTime={submission.data.submittedAt}>
+                {new Date(submission.data.submittedAt).toLocaleString()}
+              </time>
+            </p>
+          )}
         </div>
         {isError && (
           <div role="alert">
@@ -31,6 +74,25 @@ function App() {
             <button type="button" onClick={() => refetch()}>
               Try again
             </button>
+          </div>
+        )}
+        {upload.isError && (
+          <div role="alert">
+            <p>Could not upload the statement.</p>
+            <p>{upload.error.message}</p>
+          </div>
+        )}
+        {submission.isError && (
+          <div role="alert">
+            <p>Could not submit.</p>
+            <p>{submission.error.message}</p>
+            {refusedFor.length > 0 && (
+              <ul>
+                {refusedFor.map((blocker) => (
+                  <li key={blocker.providerName}>{blockerText(blocker)}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
       </div>
@@ -59,6 +121,7 @@ function App() {
                   <th scope="col">Provider</th>
                   <th scope="col">Status</th>
                   <th scope="col">Statement</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -67,15 +130,52 @@ function App() {
                     <td>{account.providerName}</td>
                     <td>{statusLabels[account.status]}</td>
                     <td>{account.statement?.fileName}</td>
+                    <td>
+                      <button type="button" onClick={() => openUpload(account.id)}>
+                        Upload statement for {account.providerName}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
+          {uploadAccount && (
+            <UploadForm
+              key={uploadAccount.id}
+              providerName={uploadAccount.providerName}
+              pending={upload.isPending}
+              onUpload={(statement) => sendUpload(uploadAccount.id, statement)}
+            />
+          )}
+          <button
+            type="button"
+            disabled={!data.canSubmit || submission.isPending}
+            aria-describedby={submitReasonId}
+            onClick={submit}
+          >
+            Submit
+          </button>
+          <p id={submitReasonId}>{submitReason(data)}</p>
         </>
       )}
     </main>
   )
+}
+
+/** Why the set cannot be submitted, in the server's words: its blockers, or none when the list is empty. */
+function submitReason({ canSubmit, blockers }: AccountList) {
+  if (canSubmit) {
+    return ''
+  }
+  if (blockers.length === 0) {
+    return 'Add at least one provider to submit.'
+  }
+  return `You can't submit yet: ${blockers.map(blockerText).join(', ')}`
+}
+
+function blockerText({ providerName, status }: Blocker) {
+  return `${providerName} is ${statusLabels[status]}`
 }
 
 export default App

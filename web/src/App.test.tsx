@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -67,11 +67,17 @@ function renderPage() {
 }
 
 // Each body row as the user reads it: provider, status, statement file name.
+// The cells after those hold the row's actions.
 function rowsShown() {
   const table = screen.getByRole('table', { name: 'Accounts' })
   return within(table)
     .getAllByRole('row')
-    .map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent))
+    .map((row) =>
+      within(row)
+        .queryAllByRole('cell')
+        .slice(0, 3)
+        .map((cell) => cell.textContent),
+    )
     .filter((cells) => cells.length > 0)
 }
 
@@ -85,6 +91,149 @@ test('lists each account with its status and statement, and reads 2 of 4 ready',
     ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
     ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
   ])
+})
+
+// The text that describes an element, through its aria-describedby.
+function descriptionOf(element: HTMLElement) {
+  const ids = element.getAttribute('aria-describedby')?.split(' ') ?? []
+  return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
+}
+
+test('Submit is off on the 2 of 4 ready list, with the reason beside it', async () => {
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(true)
+  expect(descriptionOf(submit)).toBe(
+    "You can't submit yet: HSBC is Missing, Vanguard is Outdated",
+  )
+})
+
+test('scenario 10: uploading a statement on a Missing account makes it Uploaded and the count goes up', async () => {
+  const user = userEvent.setup()
+  const hsbcUploaded = {
+    ...seedList,
+    accounts: seedList.accounts.map((account) =>
+      account.providerName === 'HSBC'
+        ? {
+            ...account,
+            status: 'UPLOADED',
+            statement: { fileName: 'hsbc-november.pdf', statementDate: '2026-11-30' },
+          }
+        : account,
+    ),
+    ready: 3,
+    blockers: [{ providerName: 'Vanguard', status: 'OUTDATED' }],
+  }
+  let list = seedList
+  let uploaded: unknown
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.put('/api/accounts/2/statement', async ({ request }) => {
+      uploaded = await request.json()
+      list = hsbcUploaded
+      return HttpResponse.json(hsbcUploaded)
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  await user.click(screen.getByRole('button', { name: 'Upload statement for HSBC' }))
+  const form = screen.getByRole('form', { name: 'Upload a statement for HSBC' })
+  await user.upload(
+    within(form).getByLabelText('Statement file'),
+    new File(['%PDF'], 'hsbc-november.pdf', { type: 'application/pdf' }),
+  )
+  await user.type(within(form).getByLabelText('Statement date'), '2026-11-30')
+  // user-event picks a file by overriding the input's `files` and `value` getters on the element,
+  // but jsdom's `required` check reads its own internal file list, which stays empty (jsdom has no
+  // DataTransfer to fill it). So the file input is still `valueMissing` and a click on Upload
+  // would not send the form. The form is sent directly instead.
+  fireEvent.submit(form)
+
+  expect(await screen.findByText('3 of 4 ready')).toBeTruthy()
+  expect(uploaded).toEqual({ fileName: 'hsbc-november.pdf', statementDate: '2026-11-30' })
+  expect(rowsShown()).toContainEqual(['HSBC', 'Uploaded', 'hsbc-november.pdf'])
+})
+
+test('scenario 9: when the list changed behind the page, a refused Submit shows the blockers and reads the list again', async () => {
+  const user = userEvent.setup()
+  const allReady = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status === 'UPLOADED'),
+    ready: 2,
+    total: 2,
+    canSubmit: true,
+    blockers: [],
+  }
+  let list: typeof seedList = allReady
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(list)),
+    http.post('/api/submission', () =>
+      HttpResponse.json(
+        {
+          title: 'Unprocessable Entity',
+          status: 422,
+          detail: 'Your statements are not ready to submit.',
+          blockers: seedList.blockers,
+        },
+        { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    ),
+  )
+  renderPage()
+  await screen.findByText('2 of 2 ready')
+
+  list = seedList
+  await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Your statements are not ready to submit.')).toBeTruthy()
+  expect(within(alert).getByText('HSBC is Missing')).toBeTruthy()
+  expect(within(alert).getByText('Vanguard is Outdated')).toBeTruthy()
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['HSBC', 'Missing', ''],
+    ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+  ])
+})
+
+test('Submit is off while a submission is being sent, then the page says it was submitted', async () => {
+  const user = userEvent.setup()
+  const allReady = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status === 'UPLOADED'),
+    ready: 2,
+    total: 2,
+    canSubmit: true,
+    blockers: [],
+  }
+  let answerSubmission = () => {}
+  const submissionAnswered = new Promise<void>((resolve) => {
+    answerSubmission = resolve
+  })
+  server.use(
+    http.get('/api/accounts', () => HttpResponse.json(allReady)),
+    http.post('/api/submission', async () => {
+      await submissionAnswered
+      return HttpResponse.json({ submittedAt: '2026-12-08T10:15:00Z' })
+    }),
+  )
+  renderPage()
+  await screen.findByText('2 of 2 ready')
+
+  const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(false)
+  await user.click(submit)
+  expect(submit.disabled).toBe(true)
+
+  answerSubmission()
+  const message = screen.getByRole('status')
+  expect(await within(message).findByText('Your statements were submitted.')).toBeTruthy()
+  expect(message.querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-08T10:15:00Z')
 })
 
 test('an empty list says so', async () => {

@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 export type StatementStatus = 'MISSING' | 'UPLOADED' | 'OUTDATED'
 
@@ -39,17 +39,26 @@ export class ProblemError extends Error {
   readonly status: number
   readonly title: string
   readonly detail: string | undefined
+  /** The blockers a refused submission names; empty for every other problem. */
+  readonly blockers: Blocker[]
 
-  constructor(status: number, title: string, detail?: string, options?: ErrorOptions) {
+  constructor(
+    status: number,
+    title: string,
+    detail?: string,
+    blockers: Blocker[] = [],
+    options?: ErrorOptions,
+  ) {
     super(detail ?? title, options)
     this.name = 'ProblemError'
     this.status = status
     this.title = title
     this.detail = detail
+    this.blockers = blockers
   }
 }
 
-type ProblemDetail = { title?: string; detail?: string }
+type ProblemDetail = { title?: string; detail?: string; blockers?: Blocker[] }
 
 async function toProblemError(response: Response): Promise<ProblemError> {
   const statusText = response.statusText || `HTTP ${response.status}`
@@ -58,27 +67,74 @@ async function toProblemError(response: Response): Promise<ProblemError> {
   }
   try {
     const problem = (await response.json()) as ProblemDetail
-    return new ProblemError(response.status, problem.title ?? statusText, problem.detail)
+    return new ProblemError(
+      response.status,
+      problem.title ?? statusText,
+      problem.detail,
+      problem.blockers,
+    )
   } catch (cause) {
-    return new ProblemError(response.status, statusText, undefined, { cause })
+    return new ProblemError(response.status, statusText, undefined, [], { cause })
   }
 }
 
 /** The only code that calls fetch. */
-export async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' } })
+export async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(body)
+  }
+  const response = await fetch(path, init)
   if (!response.ok) {
     throw await toProblemError(response)
   }
   return (await response.json()) as T
 }
 
+export function getJson<T>(path: string): Promise<T> {
+  return sendJson<T>('GET', path)
+}
+
+const accountsKey = ['accounts'] as const
+
 export function getAccounts(): Promise<AccountList> {
   return getJson<AccountList>('/api/accounts')
 }
 
 export function useAccounts() {
-  return useQuery({ queryKey: ['accounts'], queryFn: getAccounts })
+  return useQuery({ queryKey: accountsKey, queryFn: getAccounts })
+}
+
+export type StatementUpload = Statement & { accountId: number }
+
+/** The reply's list is not put in the cache: the page reads the list again, as after every action. */
+export function useUploadStatement() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ accountId, fileName, statementDate }: StatementUpload) =>
+      sendJson<AccountList>('PUT', `/api/accounts/${accountId}/statement`, {
+        fileName,
+        statementDate,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountsKey }),
+  })
+}
+
+export type Submission = { submittedAt: string }
+
+/** A refusal (422) means the list changed behind the page, so the page reads it again. */
+export function useSubmission() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => sendJson<Submission>('POST', '/api/submission'),
+    onError: (error) => {
+      if (error instanceof ProblemError && error.status === 422) {
+        return queryClient.invalidateQueries({ queryKey: accountsKey })
+      }
+    },
+  })
 }
 
 /**
