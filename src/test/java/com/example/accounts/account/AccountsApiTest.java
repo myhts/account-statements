@@ -146,6 +146,9 @@ class AccountsApiTest {
 				{"providerIds": [5, null]}""").expectStatus().isBadRequest()
 				.expectBody().jsonPath("$.detail").isEqualTo("providerIds[1] must not be null");
 		add("""
+				{"providerIds": [5, "six"]}""").expectStatus().isBadRequest()
+				.expectBody().jsonPath("$.detail").isEqualTo("providerIds[1] cannot be read.");
+		add("""
 				{"providerIds": [5, 6, 5]}""").expectStatus().isBadRequest()
 				.expectBody().jsonPath("$.detail").isEqualTo("Provider id 5 is listed more than once.");
 
@@ -183,6 +186,77 @@ class AccountsApiTest {
 				.expectBody().jsonPath("$.detail").isEqualTo("No account has id 99.");
 	}
 
+	@Test
+	void uploadingOnAMissingAccountMakesItUploadedAndTheCountGoesUp() {
+		upload(2, """
+				{"fileName": "hsbc-statement.pdf", "statementDate": "2026-06-10"}""")
+				.expectStatus().isOk()
+				.expectBody()
+				.jsonPath("$.accounts[1].status").isEqualTo("UPLOADED")
+				.jsonPath("$.accounts[1].statement")
+				.isEqualTo(Map.of("fileName", "hsbc-statement.pdf", "statementDate", "2026-06-10"))
+				.jsonPath("$.ready").isEqualTo(3)
+				.jsonPath("$.blockers").isEqualTo(List.of(Map.of("providerName", "Vanguard", "status", "OUTDATED")));
+
+		upload(99, """
+				{"fileName": "hsbc-statement.pdf", "statementDate": "2026-06-10"}""")
+				.expectStatus().isNotFound()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail").isEqualTo("No account has id 99.");
+	}
+
+	@Test
+	void replacingAGoodStatementWithAnOldOneIsAcceptedAndOutdated() {
+		upload(1, """
+				{"fileName": "barclays-january.pdf", "statementDate": "2026-01-10"}""")
+				.expectStatus().isOk()
+				.expectBody()
+				.jsonPath("$.accounts[0].status").isEqualTo("OUTDATED")
+				.jsonPath("$.accounts[0].statement.fileName").isEqualTo("barclays-january.pdf")
+				.jsonPath("$.ready").isEqualTo(1);
+	}
+
+	@Test
+	void statementDateAfterTodayIsRefusedAndTodayIsAllowed() {
+		upload(2, """
+				{"fileName": "hsbc-statement.pdf", "statementDate": "2026-06-16"}""")
+				.expectStatus().isBadRequest()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail")
+				.isEqualTo("statementDate 2026-06-16 is after today, 2026-06-15.");
+		assertHsbcStillMissing();
+
+		upload(2, """
+				{"fileName": "hsbc-statement.pdf", "statementDate": "2026-06-15"}""")
+				.expectStatus().isOk()
+				.expectBody().jsonPath("$.accounts[1].status").isEqualTo("UPLOADED");
+	}
+
+	@Test
+	void uploadRefusesABlankFileNameAndAMissingOrUnreadableDate() {
+		upload(2, """
+				{"fileName": "  ", "statementDate": "2026-06-10"}""")
+				.expectStatus().isBadRequest()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail").isEqualTo("fileName must not be blank");
+		upload(2, """
+				{"fileName": "hsbc-statement.pdf"}""")
+				.expectStatus().isBadRequest()
+				.expectBody().jsonPath("$.detail").isEqualTo("statementDate must not be null");
+		upload(2, """
+				{"fileName": "hsbc-statement.pdf", "statementDate": "2026-13-45"}""")
+				.expectStatus().isBadRequest()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail").isEqualTo("statementDate cannot be read.");
+
+		assertHsbcStillMissing();
+	}
+
+	private void assertHsbcStillMissing() {
+		client.get().uri("/api/accounts").exchange()
+				.expectBody().jsonPath("$.accounts[1].status").isEqualTo("MISSING");
+	}
+
 	private void assertNothingAdded() {
 		client.get().uri("/api/accounts").exchange()
 				.expectBody().jsonPath("$.total").isEqualTo(4);
@@ -190,6 +264,13 @@ class AccountsApiTest {
 
 	private ResponseSpec add(String body) {
 		return client.post().uri("/api/accounts")
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(body)
+				.exchange();
+	}
+
+	private ResponseSpec upload(long accountId, String body) {
+		return client.put().uri("/api/accounts/{id}/statement", accountId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(body)
 				.exchange();

@@ -15,8 +15,10 @@ import com.example.accounts.statement.AccountStatus;
 import com.example.accounts.statement.Readiness;
 import com.example.accounts.statement.StatementRules;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountService {
@@ -57,6 +59,18 @@ public class AccountService {
 		Map<Long, Provider> byId = findProviders(providerIds);
 		refuseAlreadyAdded(providerIds);
 		providerIds.forEach(id -> accounts.save(new Account(byId.get(id), null)));
+		return list();
+	}
+
+	/** Any date up to today is accepted; the rule then judges it, so an old one is Outdated. */
+	@Transactional
+	public AccountList upload(Long accountId, Statement statement) {
+		LocalDate today = LocalDate.now(clock);
+		if (statement.statementDate().isAfter(today)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"statementDate " + statement.statementDate() + " is after today, " + today + ".");
+		}
+		find(accountId).replaceStatement(statement);
 		return list();
 	}
 
