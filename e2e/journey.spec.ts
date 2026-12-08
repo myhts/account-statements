@@ -11,4 +11,12 @@ test("the client's journey from the seed to a submission", async ({ page }) => {
   await expect(submit).toHaveAccessibleDescription(
     "You can't submit yet: HSBC is Missing, Vanguard is Outdated",
   )
+
+  // The service refuses an incomplete set even when the screen is bypassed (through the proxy).
+  const refused = await page.request.post('/api/submission')
+  expect(refused.status()).toBe(422)
+  expect((await refused.json()).blockers).toEqual([
+    { providerName: 'HSBC', status: 'MISSING' },
+    { providerName: 'Vanguard', status: 'OUTDATED' },
+  ])
 })
