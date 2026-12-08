@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.ClassMode;
@@ -102,12 +104,56 @@ class AccountsApiTest {
 						  "total": 6,
 						  "canSubmit": false
 						}
-						""");
+						""")
+				// The JSON compare above ignores array order; this checks it.
+				.jsonPath("$.accounts[*].providerName")
+				.isEqualTo(List.of("Barclays", "HSBC", "Vanguard", "Fidelity", "Santander", "AJ Bell"));
 
 		client.get().uri("/api/providers").exchange()
 				.expectBody().jsonPath("$[*].name").value(names -> assertThat(names)
 						.asInstanceOf(InstanceOfAssertFactories.LIST)
 						.doesNotContain("Santander", "AJ Bell"));
+	}
+
+	@Test
+	void addingOneUnknownOrAlreadyAddedProviderAddsNothing() {
+		add("""
+				{"providerIds": [5, 2, 99]}""")
+				.expectStatus().isNotFound()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail").isEqualTo("No provider has id 99.");
+
+		add("""
+				{"providerIds": [5, 2, 3]}""")
+				.expectStatus().isEqualTo(HttpStatus.CONFLICT)
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail")
+				.isEqualTo("Already added: HSBC (id 2), Vanguard (id 3).");
+
+		assertNothingAdded();
+	}
+
+	@Test
+	void addRefusesNoIdsANullIdAndTheSameProviderTwice() {
+		add("{}").expectStatus().isBadRequest()
+				.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.expectBody().jsonPath("$.detail").isEqualTo("providerIds must not be empty");
+		add("""
+				{"providerIds": []}""").expectStatus().isBadRequest()
+				.expectBody().jsonPath("$.detail").isEqualTo("providerIds must not be empty");
+		add("""
+				{"providerIds": [5, null]}""").expectStatus().isBadRequest()
+				.expectBody().jsonPath("$.detail").isEqualTo("providerIds[1] must not be null");
+		add("""
+				{"providerIds": [5, 6, 5]}""").expectStatus().isBadRequest()
+				.expectBody().jsonPath("$.detail").isEqualTo("Provider id 5 is listed more than once.");
+
+		assertNothingAdded();
+	}
+
+	private void assertNothingAdded() {
+		client.get().uri("/api/accounts").exchange()
+				.expectBody().jsonPath("$.total").isEqualTo(4);
 	}
 
 	private ResponseSpec add(String body) {

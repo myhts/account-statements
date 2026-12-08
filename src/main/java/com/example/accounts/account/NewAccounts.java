@@ -2,5 +2,8 @@ package com.example.accounts.account;
 
 import java.util.List;
 
-public record NewAccounts(List<Long> providerIds) {
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
+public record NewAccounts(@NotEmpty List<@NotNull Long> providerIds) {
 }

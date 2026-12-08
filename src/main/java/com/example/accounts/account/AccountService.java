@@ -2,6 +2,7 @@ package com.example.accounts.account;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -13,8 +14,10 @@ import com.example.accounts.statement.AccountStatus;
 import com.example.accounts.statement.Readiness;
 import com.example.accounts.statement.StatementRules;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountService {
@@ -45,11 +48,34 @@ public class AccountService {
 				readiness.blockers());
 	}
 
-	/** Saved in request order, so the new accounts come at the end of the list in that order. */
+	/**
+	 * All or nothing: every id is checked before the first save. Saved in request order, so
+	 * the new accounts come at the end of the list in that order.
+	 */
 	@Transactional
 	public AccountList add(List<Long> providerIds) {
+		List<Long> listedTwice = providerIds.stream()
+				.filter(id -> Collections.frequency(providerIds, id) > 1)
+				.distinct()
+				.toList();
+		if (!listedTwice.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, listedTwice.size() == 1
+					? "Provider id " + listedTwice.get(0) + " is listed more than once."
+					: "Provider ids " + joined(listedTwice) + " are listed more than once.");
+		}
 		Map<Long, Provider> byId = providers.findAllById(providerIds).stream()
 				.collect(Collectors.toMap(Provider::getId, Function.identity()));
+		List<Long> unknown = providerIds.stream().filter(id -> !byId.containsKey(id)).toList();
+		if (!unknown.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+					(unknown.size() == 1 ? "No provider has id " : "No provider has ids ") + joined(unknown) + ".");
+		}
+		List<Account> alreadyAdded = accounts.findByProviderIdIn(providerIds);
+		if (!alreadyAdded.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Already added: " + alreadyAdded.stream()
+					.map(account -> account.getProvider().getName() + " (id " + account.getProvider().getId() + ")")
+					.collect(Collectors.joining(", ")) + ".");
+		}
 		providerIds.forEach(id -> accounts.save(new Account(byId.get(id), null)));
 		return list();
 	}
@@ -59,6 +85,10 @@ public class AccountService {
 		return accounts.findProvidersWithoutAccount().stream()
 				.map(provider -> new ProviderView(provider.getId(), provider.getName()))
 				.toList();
+	}
+
+	private static String joined(List<Long> ids) {
+		return ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
 	}
 
 	private static AccountView toView(Account account, LocalDate today) {

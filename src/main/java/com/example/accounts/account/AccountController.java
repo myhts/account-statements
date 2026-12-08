@@ -1,5 +1,7 @@
 package com.example.accounts.account;
 
+import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,7 +27,7 @@ class AccountController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	AccountList add(@RequestBody NewAccounts request) {
+	AccountList add(@Valid @RequestBody NewAccounts request) {
 		return service.add(request.providerIds());
 	}
 
