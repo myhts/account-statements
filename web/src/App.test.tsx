@@ -389,12 +389,12 @@ test('scenario 14: adding several providers sends one request, and they appear a
     ],
   }
   let list = seedList
-  let added: unknown
+  const posted: unknown[] = []
   server.use(
     http.get('/api/accounts', () => HttpResponse.json(list)),
     http.get('/api/providers', () => HttpResponse.json(providersNotAdded)),
     http.post('/api/accounts', async ({ request }) => {
-      added = await request.json()
+      posted.push(await request.json())
       list = avivaAndLloydsAdded
       return HttpResponse.json(avivaAndLloydsAdded, { status: 201 })
     }),
@@ -415,7 +415,7 @@ test('scenario 14: adding several providers sends one request, and they appear a
   await user.click(within(panel).getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByText('2 of 6 ready')).toBeTruthy()
-  expect(added).toEqual({ providerIds: [6, 9] })
+  expect(posted).toEqual([{ providerIds: [6, 9] }])
   expect(rowsShown()).toEqual([
     ['Barclays', 'Uploaded', 'barclays-november.pdf'],
     ['HSBC', 'Missing', ''],
