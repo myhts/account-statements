@@ -1,0 +1,211 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
+import { createQueryClient } from './api.ts'
+import App from './App.tsx'
+
+// The spec's seed, as the server sends it: Barclays uploaded, HSBC missing,
+// Vanguard outdated, Fidelity uploaded.
+const seedList = {
+  accounts: [
+    {
+      id: 1,
+      providerId: 1,
+      providerName: 'Barclays',
+      status: 'UPLOADED',
+      statement: { fileName: 'barclays-november.pdf', statementDate: '2026-11-08' },
+    },
+    { id: 2, providerId: 2, providerName: 'HSBC', status: 'MISSING', statement: null },
+    {
+      id: 3,
+      providerId: 3,
+      providerName: 'Vanguard',
+      status: 'OUTDATED',
+      statement: { fileName: 'vanguard-august.pdf', statementDate: '2026-08-08' },
+    },
+    {
+      id: 4,
+      providerId: 4,
+      providerName: 'Fidelity',
+      status: 'UPLOADED',
+      statement: { fileName: 'fidelity-november.pdf', statementDate: '2026-11-24' },
+    },
+  ],
+  ready: 2,
+  total: 4,
+  canSubmit: false,
+  blockers: [
+    { providerName: 'HSBC', status: 'MISSING' },
+    { providerName: 'Vanguard', status: 'OUTDATED' },
+  ],
+}
+
+const server = setupServer(http.get('/api/accounts', () => HttpResponse.json(seedList)))
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => {
+  cleanup()
+  server.resetHandlers()
+})
+afterAll(() => server.close())
+
+// The production client and its retry policy; only the wait between retries is cut.
+function renderPage() {
+  const queryClient = createQueryClient()
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>,
+  )
+}
+
+// Each body row as the user reads it: provider, status, statement file name.
+function rowsShown() {
+  const table = screen.getByRole('table', { name: 'Accounts' })
+  return within(table)
+    .getAllByRole('row')
+    .map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent))
+    .filter((cells) => cells.length > 0)
+}
+
+test('lists each account with its status and statement, and reads 2 of 4 ready', async () => {
+  renderPage()
+
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(rowsShown()).toEqual([
+    ['Barclays', 'Uploaded', 'barclays-november.pdf'],
+    ['HSBC', 'Missing', ''],
+    ['Vanguard', 'Outdated', 'vanguard-august.pdf'],
+    ['Fidelity', 'Uploaded', 'fidelity-november.pdf'],
+  ])
+})
+
+test('an empty list says so', async () => {
+  server.use(
+    http.get('/api/accounts', () =>
+      HttpResponse.json({ accounts: [], ready: 0, total: 0, canSubmit: false, blockers: [] }),
+    ),
+  )
+  renderPage()
+
+  const message = screen.getByRole('status')
+  expect(await within(message).findByText('No accounts yet.')).toBeTruthy()
+  expect(screen.getByText('0 of 0 ready')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
+})
+
+test('scenario 19: showing only Missing hides the other rows and leaves the count alone', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await screen.findByText('2 of 4 ready')
+
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'Missing')
+
+  expect(rowsShown()).toEqual([['HSBC', 'Missing', '']])
+  expect(screen.getByText('2 of 4 ready')).toBeTruthy()
+})
+
+test('a filter that matches no account says so, and leaves the count alone', async () => {
+  const user = userEvent.setup()
+  const nothingOutdated = {
+    ...seedList,
+    accounts: seedList.accounts.filter((account) => account.status !== 'OUTDATED'),
+    ready: 2,
+    total: 3,
+  }
+  server.use(http.get('/api/accounts', () => HttpResponse.json(nothingOutdated)))
+  renderPage()
+  await screen.findByText('2 of 3 ready')
+
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'Outdated')
+
+  expect(within(screen.getByRole('status')).getByText('No accounts match this filter.')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
+  expect(screen.getByText('2 of 3 ready')).toBeTruthy()
+})
+
+test('scenario 20: while the list is loading, the page says so', async () => {
+  let sendList = () => {}
+  const listSent = new Promise<void>((resolve) => {
+    sendList = resolve
+  })
+  server.use(
+    http.get('/api/accounts', async () => {
+      await listSent
+      return HttpResponse.json(seedList)
+    }),
+  )
+  renderPage()
+
+  expect(screen.getByRole('status').textContent).toBe('Loading your accounts…')
+
+  sendList()
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('')
+})
+
+function problem(status: number, title: string, detail: string) {
+  return HttpResponse.json(
+    { title, status, detail },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  )
+}
+
+test('scenario 20: when the list fails to load, the page says why and Try again reloads it', async () => {
+  const user = userEvent.setup()
+  let serverDown = true
+  server.use(
+    http.get('/api/accounts', () =>
+      serverDown
+        ? problem(500, 'Internal Server Error', 'The account store is not answering.')
+        : HttpResponse.json(seedList),
+    ),
+  )
+  renderPage()
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Could not load your accounts.')).toBeTruthy()
+  expect(within(alert).getByText('The account store is not answering.')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: 'Accounts' })).toBeNull()
+
+  serverDown = false
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe('')
+})
+
+test('a server error is retried once, so a blip never shows the failure', async () => {
+  server.use(
+    http.get('/api/accounts', () => problem(503, 'Service Unavailable', 'Restarting.'), {
+      once: true,
+    }),
+  )
+  renderPage()
+
+  expect(await screen.findByText('2 of 4 ready')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('a client error is not retried: asking again would get the same answer', async () => {
+  let requests = 0
+  server.use(
+    http.get('/api/accounts', () => {
+      requests += 1
+      return problem(403, 'Forbidden', 'You may not see these accounts.')
+    }),
+  )
+  renderPage()
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('You may not see these accounts.')).toBeTruthy()
+  expect(requests).toBe(1)
+})
