@@ -19,8 +19,15 @@ public class Account {
 	private Long id;
 
 	/**
-	 * Many-to-one: "one account per provider" is this client's rule, held by the unique
-	 * column, not a fact about providers.
+	 * Many-to-one is the real-world shape: one provider can have many accounts, such as
+	 * two clients at the same bank, or one client's current and savings accounts there.
+	 * <p>
+	 * This app adds its own rule on top: one account per provider. So here a provider has
+	 * no account (it is offered in the add panel) or one (it is in the list). Three places
+	 * hold the rule: {@code AccountService.refuseAlreadyAdded} answers 409, the providers
+	 * list leaves out providers that have an account
+	 * ({@code AccountRepository.findProvidersWithoutAccount}), and {@code unique = true}
+	 * below backs both. Lifting the rule means changing all three.
 	 */
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "provider_id", nullable = false, unique = true)
